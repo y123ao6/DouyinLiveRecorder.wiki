@@ -1,6 +1,6 @@
 # DouyinLiveRecorder 项目架构文档
 
-简体中文  |  [**English**](CODE_WIKI_EN.md)
+简体中文  |  [**English**](WIKI_EN.md)
 
 ## 目录
 
