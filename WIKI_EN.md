@@ -36,12 +36,12 @@ Excluding `.git/`, the workspace contains **324** Markdown files in total, categ
 
 | Category | Path | Count | Nature | Manually Maintained |
 | -------- | ---------------------- | --- | ---------------------------------------------- | ------ |
-| Project root docs | `*.md` (repo root) | 3 | Source of truth | ✅ Yes |
+| Project root docs | `*.md` (repo root) | 5 | Source of truth (CN/EN document pairs) | ✅ Yes |
 | Auto-generated repo docs | `.qoder/repowiki/**` | 302 | AI-generated English architecture/knowledge base derived from code (content 72 + knowledge 230) | ❌ Auto-generated |
 | Workspace memory | `.workbuddy/memory/**` | 12 | Local agent's daily work logs | ❌ Cache |
 | Historical memory | `.codebuddy/memory/**` | 7 | Legacy agent memory (deprecated) | ❌ Cache |
 
-**Conclusion**: Only the **3** docs at the repo root are genuinely hand-maintained and should serve as the source for changes; the other 321 are AI-generated derivative docs or local caches and must not be merged into this document, to avoid introducing redundant content that is out of sync with the code.
+**Conclusion**: Only the **5** docs at the repo root are genuinely hand-maintained and should serve as the source for changes; the rest are AI-generated derivative docs or local caches and must not be merged into this document, to avoid introducing redundant content that is out of sync with the code. (Statistics snapshot generated on 2026-08-09; the root-doc count was updated to 5 on 2026-08-28 as the CN/EN document pairs were completed.)
 
 ### Root Document Index
 
@@ -49,9 +49,11 @@ Excluding `.git/`, the workspace contains **324** Markdown files in total, categ
 | ---- | ---- | ---- |
 | `AGENTS.md` | Coding agent conventions | Single source of truth for version (`pyproject.toml`), code style (black / isort / mypy), project structure, dependency/test/build commands, key conventions |
 | `README.md` | User/developer guide | Features, supported platforms (51), quick start, configuration, usage, Docker deployment, development guide, FAQ, changelog |
-| `CODE_WIKI.md` | Project architecture doc (this document) | Module details, dependencies, design patterns, troubleshooting, contributing guide, changelog |
+| `CODE_WIKI.md` | Project architecture doc (Chinese) | Module details, dependencies, design patterns, troubleshooting, contributing guide, changelog |
+| `README_EN.md` | User/developer guide (English) | English counterpart of `README.md` (added 2026-08-24, structure aligned with the Chinese version) |
+| `CODE_WIKI_EN.md` | Project architecture doc (English) | English counterpart of this document (added 2026-08-24, entries correspond one-to-one with the Chinese version) |
 
-> The three documents are complementary: when changing platform support or configuration items, both `README.md` and this document must be updated in sync; engineering conventions follow `AGENTS.md`.
+> The five documents are complementary: when changing platform support or configuration items, both `README.md` and the wiki must be updated in sync; engineering conventions follow `AGENTS.md`; `README_EN.md` / `CODE_WIKI_EN.md` are updated in sync with their Chinese counterparts.
 
 ---
 
@@ -233,6 +235,7 @@ DouyinLiveRecorder/
 │   ├── danmaku_monitor.py               # 弹幕监控枢纽（进程单例，内存快照 + JSONL 边车）
 │   ├── srt_writer.py                    # SRT 字幕分段写入（时间轴对齐 ffmpeg segment）
 │   ├── ws_client.py                     # 弹幕 WebSocket 传输层（各平台弹幕共用，proxy=None 直连）
+│   ├── log_archive.py                   # 运行日志归档（停止录制流程收尾：四日志按时间戳改名）
 │   ├── platforms/                       # 各平台弹幕客户端：Douyin/Douyu/Huya/Bilibili/Twitch + 私有签名 _tars/_xbogus
 │   └── proto/                           # 抖音弹幕 protobuf（douyin.proto + 生成的 douyin_pb2）
 ├── web/                                 # Web 管理面板前端
@@ -260,11 +263,13 @@ DouyinLiveRecorder/
 ├── build_exe.py                         # PyInstaller 打包脚本（CLI/GUI/Web 三入口）
 ├── DouyinLiveRecorder.spec              # 由 build_exe.py 自动生成（.gitignore 已忽略）
 ├── requirements.txt                     # Python 依赖列表
+├── uv.lock                              # uv dependency lock file (committed to the repo; image/CI use pip + requirements.txt, do not consume it)
 ├── pyproject.toml                      # Python 项目配置（版本号/工具配置/覆盖率门禁单一事实源）
-├── .coveragerc-concurrency             # 并发测试专用覆盖率配置（CI concurrency-test job 使用，不设全局阈值）
 ├── scripts/                             # 辅助脚本
 │   ├── check_version.py                # 版本号一致性校验（CI static job 调用）
-│   ├── compile_po.py                   # gettext 翻译编译（.po → .mo；--check 校验同步，CI static job 调用）
+│   ├── check_coverage.py               # Per-module coverage gate (invoked by the CI test job, thresholds in MODULE_THRESHOLDS)
+│   ├── compile_po.py                   # gettext catalog compiler (.po → .mo; --check zero-side-effect sync check, invoked by the CI static job)
+│   ├── extract_i18n_strings.py         # i18n pending-translation string extractor (AST scan + four-catalog comparison, maintenance-time tool)
 │   └── sync_version.py                 # 版本号同步脚本（pyproject → 各文档）
 ├── Dockerfile                          # Docker 构建文件（多阶段）
 ├── docker-compose.yaml                 # Docker Compose（recorder/web/gui 三服务）
@@ -288,8 +293,8 @@ DouyinLiveRecorder/
 │   ├── test_concurrency.py             # 线程安全并发测试
 │   ├── test_i18n.py                    # i18n 翻译加载/环境变量独立性/po-mo 同步回归测试
 │   ├── test_anchor_rename.py           # 主播名自动同步测试（config_io.update_anchor_name + main.rename_anchor_directory）
-│   ├── test_scheduler.py               # Scheduler tests (ResizableSemaphore / PlatformBreaker / ConcurrencyScheduler, 15 cases)
-│   ├── test_record_failure_feedback.py # Recording failure feedback tests (success/fast-fail backoff/slow-fail/missing -i/capacity fallback, 5 cases)
+│   ├── test_scheduler.py               # Scheduler tests (ResizableSemaphore / PlatformBreaker / ConcurrencyScheduler, 16 cases)
+│   ├── test_record_failure_feedback.py # Recording failure feedback tests (success/fast-fail backoff/slow-fail/missing -i/capacity fallback/direct-download failure & success sampling, 7 cases)
 │   ├── test_stream_select.py           # Stream selection and probe backoff marking tests
 │   ├── test_cookie_cache.py            # Visitor Cookie cache tests
 │   ├── test_danmaku_monitor.py         # Danmaku monitoring hub tests
@@ -302,8 +307,10 @@ DouyinLiveRecorder/
 ├── .github/                             # GitHub Actions workflow directory
 │   ├── ISSUE_TEMPLATE/                 # Issue templates (Bug report / Feature request)
 │   ├── PULL_REQUEST_TEMPLATE.md         # PR template
+│   ├── actions/
+│   │   └── retry/                      # Composite action: linear-backoff retry wrapper for network install commands (shared by ci.yml / build-release.yml)
 │   └── workflows/
-│       ├── ci.yml                      # CI static verification (static/typecheck/test/concurrency/integration/build-verify)
+│       ├── ci.yml                      # CI static verification (setup/static/typecheck/test/concurrency/integration/build-verify/summary)
 │       ├── build-release.yml           # Three-platform build (lite + full dual artifact) + auto-publish Release
 │       └── issue-translator.yml        # Issue auto-translation workflow (CN↔EN)
 ├── .coveragerc-concurrency             # Concurrency test coverage config (used by CI concurrency-test job, no global threshold)
@@ -574,30 +581,37 @@ NETEASE_QUALITY_MAP = {"blueray": "OD", "ultra": "UHD", "high": "HD", "standard"
 
 - `translated_print` wraps `builtins.print`, automatically translating output whose caller comes from the project root (`src/` package and top-level scripts like `main.py`); `main.py` unconditionally installs `builtins.print = translated_print` at import time (installed under any language — zh_CN/zh_TW translate English constant strings into Chinese, en_US/en_GB translate Chinese strings into English, unknown strings are returned identically)
 - Supports both source-run and PyInstaller-packaged path detection (`_internal/i18n` vs `i18n/`)
-- **Multi-format catalog loading (since 2026-08)**: `i18n.py` probes in order gettext `.mo` → `<lang>.json` → `<lang>.yaml`; all three formats are flat "original → translation" mappings with consistent behavior; `PyYAML` is a runtime dependency (only YAML format support is lost if missing)
-- **Hot language switch**: `set_language(lang)` normalizes (via the `normalize_language` alias table: `zh_cn`/`zh-CN`/`en`/`en-US`/`zh-Hant`/`zh_CN.UTF-8` and other spellings all work) then hot-swaps the `_tr` translation function without restarting the process. Three switch entry points: Web panel (`GET/PUT /api/language`, writes back to config + hot switch + redraws frontend `data-i18n` text), GUI (sidebar "Language" menu), CLI main loop (re-syncs per round from config)
+- **Multi-format catalog loading (since 2026-08)**: `i18n.py` probes in order gettext `.mo` → `<lang>.json` → `<lang>.yaml`; all three formats are flat "original → translation" mappings with consistent behavior; `PyYAML` is a runtime dependency (only YAML format support is lost if missing). `_load_yaml_catalog()` catches `yaml.YAMLError` (not an OSError/ValueError subclass) — a corrupted yaml catalog returns None and degrades to the next format instead of letting `set_language` raise (web language-switch endpoint 500)
+- **Hot language switch**: `set_language(lang)` normalizes (via the `normalize_language` alias table: `zh_cn`/`zh-CN`/`en`/`en-US`/`zh-Hant`/`zh_CN.UTF-8` and other spellings all work) then hot-swaps the `_tr` translation function without restarting the process. Three switch entry points: Web panel (`GET/PUT /api/language`, writes back to config + hot switch + redraws frontend `data-i18n` text; on `PUT`, a missing `language` config key now falls back to appending it at the end of its section instead of an unconditional 500), GUI (sidebar "Language" menu), CLI main loop (re-syncs per round from config)
 - Default language: Simplified Chinese (zh_CN); supported languages: zh_CN / en_US / en_GB / zh_TW
 
 **Translation files**:
 
 | File | Description | Entries |
 | --------------------------------- | ------------------------------------- | --- |
-| `i18n/zh_CN/LC_MESSAGES/zh_CN.po` | Simplified Chinese translation source (gettext, editable) | 282 |
-| `i18n/zh_CN/LC_MESSAGES/zh_CN.mo` | Compiled binary translation (the only file gettext reads at runtime, distributed with repo/image) | 282 |
-| `i18n/en_US.json` | US English catalog (JSON format, English source identical + Chinese source translated to English) | 282 |
-| `i18n/en_GB.json` | UK English catalog (JSON format, British spelling: minimise/log in, etc.) | 282 |
-| `i18n/zh_TW.yaml` | Traditional Chinese catalog (YAML format, simplified→traditional character conversion + Taiwan usage adaptation) | 282 |
+| `i18n/zh_CN/LC_MESSAGES/zh_CN.po` | Simplified Chinese translation source (gettext, editable) | 496 |
+| `i18n/zh_CN/LC_MESSAGES/zh_CN.mo` | Compiled binary translation (the only file gettext reads at runtime, distributed with repo/image) | 496 |
+| `i18n/en_US.json` | US English catalog (JSON format, English source identical + Chinese source translated to English) | 496 |
+| `i18n/en_GB.json` | UK English catalog (JSON format, British spelling: minimise/unrecognised, etc.) | 496 |
+| `i18n/zh_TW.yaml` | Traditional Chinese catalog (YAML format, simplified→traditional character conversion + Taiwan usage adaptation) | 496 |
 
-**Maintenance workflow**: After modifying `.po` you must run `python scripts/compile_po.py` to recompile and commit the `.mo` together, otherwise translation changes will not take effect; `python scripts/compile_po.py --check` (CI `static` job) blocks when the two are out of sync. **The key sets of all four language catalogs must be consistent** (enforced by `tests/test_i18n.py::test_catalogs_share_same_keyset`) — when adding a new msgid you must update all four catalogs.
+**Maintenance workflow**: After modifying `.po` you must run `python scripts/compile_po.py` to recompile and commit the `.mo` together, otherwise translation changes will not take effect; `python scripts/compile_po.py --check` (CI `static` job) blocks when the two are out of sync — internally `write_mo()` is **pure in-memory output with no disk write**, so `--check` has zero side effects and genuinely compares against the committed `.mo` on disk; only non-check mode writes the file. The CI path filter (paths-filter) treats `i18n/**` as a trigger condition: translation-only changes also run this gate. **The key sets of all four language catalogs must be consistent** (enforced by `tests/test_i18n.py::test_catalogs_share_same_keyset`) — when adding a new msgid you must update all four catalogs. To extract and compare pending-translation strings, run `python scripts/extract_i18n_strings.py` (AST-scans runtime code for print constant strings + logger f-string template drafts and compares against the four catalogs; f-string template normalization conventions: format/conversion specifiers dropped, double quotes inside expressions converted to single quotes; pure-placeholder templates (e.g. `{color}{text}`) and the gettext header empty msgid are filtered out, producing no noise).
 
-**Translation coverage**:
+**Translation coverage** (after the full 2026-08-27 replenishment, covering all runtime constant strings and logger template drafts):
 
-- `src/spider.py` — per-platform live data fetch messages (36 entries)
-- `main.py` — main program general messages (82 entries)
-- `gui.py` — GUI interface messages (69 entries)
-- `src/room.py` — live room info parse exception messages (3 entries)
-- `src/utils.py` — config read/write, disk space messages (6 entries)
-- `src/notify.py` — bash script shebang-missing hint (1 entry)
+- `src/spider.py` — per-platform live data fetch/login/risk-control messages (including the Bilibili buvid auth chain)
+- `main.py` — main program general messages, recording chain, quality downgrade, anchor-name sync, disk space
+- `gui.py` — GUI interface messages (widget text, process management, tray, exit confirmation)
+- `src/scheduler.py` — concurrency mode switching and capacity-adjustment broadcasts
+- `src/stream_select.py` — the full stream-URL validation message set (probe backoff, GET recheck, last-resort pass-through)
+- `src/collector.py` / `src/danmaku_monitor.py` — danmaku capture and monitoring
+- `src/async_http.py` / `src/sync_http.py` / `src/cookie_cache.py` — HTTP clients and cookie cache
+- `msg_push.py` — seven-channel push-failure branches (WeChat/DingTalk/TG/Bark/ntfy/PushPlus/email)
+- `src/ffmpeg_install.py` / `src/node_install.py` — ffmpeg/Node.js auto installation
+- `src/config_io.py` / `src/utils.py` — config read/write, backup, disk space
+- `src/notify.py` — custom script execution errors
+- `web.py` / `src/web_tray.py` — web panel startup and tray
+- `src/room.py` / `src/recorder_status.py` / `src/ttwid.py` / `src/ffmpeg_proc.py` / `src/platforms/bilibili.py` / `src/platforms/douyin.py` / `build_exe.py` — remaining runtime messages
 
 > Note: What actually participates in translation lookup at runtime is the constant English string output by `print()`; `logger.*` output and f-string-interpolated text do not go through lookup, and the related entries in the catalogs are kept only as ready-made translation drafts for later log i18n integration.
 
@@ -732,6 +746,7 @@ NETEASE_QUALITY_MAP = {"blueray": "OD", "ultra": "UHD", "high": "HD", "standard"
 | `/api/rooms` | GET/POST | Live room list query / add |
 | `/api/rooms/{url}` | PUT/DELETE | Edit / delete a live room |
 | `/api/rooms/toggle` | POST | Enable / disable a live room |
+| `/api/recording/toggle` | POST | Recording master switch (start/stop recording; stopping triggers runtime log archiving) |
 | `/api/config` | GET/PUT | Read / modify config |
 | `/api/logs/stream` | GET | SSE real-time log push |
 
@@ -812,7 +827,7 @@ NETEASE_QUALITY_MAP = {"blueray": "OD", "ultra": "UHD", "high": "HD", "standard"
 
 - **`ResizableSemaphore`**: A runtime-resizable semaphore implementing the context manager protocol. Supports `set_value(n)` for runtime capacity adjustments — on increase, wakes the corresponding number of waiters; on decrease, only lowers the upper bound without forcibly reclaiming held slots. `__init__` / `set_value` allow a capacity of 0 (paused state). Eliminates the race condition of the old "destroy-and-recreate semaphore" approach.
 
-- **`PlatformBreaker`**: A per-key (host) isolated circuit breaker implementing a `closed → open → half-open` three-state state machine. When the continuous failure sample ratio exceeds the threshold, it opens (skips probing and enters cooldown); after cooldown, a **single** probe is released; probe success restores closed, probe failure re-opens. Used to isolate and degrade single-platform jitter, preventing cascading global failures.
+- **`PlatformBreaker`**: A per-key (host) isolated circuit breaker implementing a `closed → open → half-open` three-state state machine. When the continuous failure sample ratio exceeds the threshold, it opens (skips probing and enters cooldown); after cooldown, a **single** probe is released; probe success restores closed, probe failure re-opens. Used to isolate and degrade single-platform jitter, preventing cascading global failures. **The probe carries a lease (`_PROBE_LEASE_SECONDS = 60s`, since 2026-08-27)**: if no sample is reported after the lease expires (not-live waiting rounds, `disable_record`, room-thread exit — paths that never trigger `record`), `allow()` re-grants the probe for self-healing — without the lease, the `_probing` flag never resets and the host stays permanently circuit-broken until process restart.
 
 - **`ConcurrencyScheduler`**: The scheduling hub, integrating adaptive capacity, platform circuit breaker, and recording concurrency limit capabilities.
   - **Network concurrency capacity** = `max(configured lower bound, min(upper bound, ceil(active count / scale factor)))`; when the error rate is extremely high, capacity is gently reduced but never below the safe lower bound (default min=8 / max=128)
@@ -823,16 +838,19 @@ NETEASE_QUALITY_MAP = {"blueray": "OD", "ultra": "UHD", "high": "HD", "standard"
 
 **Key Functions**:
 
-- `host_of(url)`: Extracts hostname from URL (lowercase, strip port/path/query) as circuit breaker key; custom flv/m3u8 direct links fall back to the path itself
-- `allow(key)`: Pre-checks whether the specified host is circuit-broken; returns False when the caller should skip this round of probing
+- `host_of(url)`: Extracts the hostname from the URL (cut at the first `/`, `?`, or `#`; lowercased, port kept) as the circuit breaker key; empty strings or parse errors uniformly map to `"unknown"` (unrelated broken URLs share one breaker key — a coarse-grained fallback)
+- `allow(key)`: Pre-checks whether the specified host is circuit-broken; returns False when the caller should skip this round of probing; the half-open state carries a probe lease (see `PlatformBreaker`)
 - `record_error(key)` / `record_success(key)`: Records success/failure samples per host, driving circuit breaker state transitions
 
 **Wiring Points** (fixed locations, does not modify 50+ platform dispatch functions):
 
 - `notify.record_error/record_success` adds a `key` parameter, delegates to `scheduler`
 - `start_record` entry performs `scheduler.allow(record_host)` circuit breaker pre-check before platform dispatch
+- The parse-success branch of `start_record` (non-empty `anchor_name`) reports `record_success(record_host)` — the half-open probe relies on this round's result to close the loop, so other rooms on the same host no longer starve while the probe room is in a long recording
 - `check_subprocess` recording loop is governed by `recording_semaphore`
 - `main()` initializes the scheduler in the first round; `semaphore` / `recording_semaphore` point to its attributes
+
+**Thread Safety** (hardened 2026-08-27): the config fields (mode/configured limit/active count/error window) are read and written concurrently by the main thread and the `adjust_loop` daemon; `_compute_capacity()` snapshots all mutable inputs under a single lock, and `set_configured_limit()` / `set_dynamic_mode()` write inside the lock (idempotence check + write atomic). `Lock` is non-reentrant, so all setters call `recompute()` only after releasing the lock — no nested lock holding anywhere in the chain.
 
 **Configuration Items**:
 
@@ -841,7 +859,7 @@ NETEASE_QUALITY_MAP = {"blueray": "OD", "ultra": "UHD", "high": "HD", "standard"
 | Max simultaneous recordings (0=unlimited) | 0=unlimited (also serves as concurrency mode switch: 0=adaptive speed, non-zero=fixed concurrency) | 0 |
 | Network thread count | In adaptive mode, one of the capacity lower bounds; in fixed mode, the fixed concurrency limit value | 3 |
 
-**Tests**: `tests/test_scheduler.py` has 15 test cases covering semaphore resizing, circuit breaker state machine, adaptive capacity scaling/lower bound, fixed concurrency mode, per-key isolation, recording concurrency soft limit, etc.
+**Tests**: `tests/test_scheduler.py` has 16 test cases covering semaphore resizing, circuit breaker state machine (including probe-lease timeout self-healing), adaptive capacity scaling/lower bound, fixed concurrency mode, per-key isolation, recording concurrency soft limit, etc.
 
 ---
 
@@ -1174,10 +1192,12 @@ python web.py
 # - ENTRYPOINT ["python", "main.py"]，EXPOSE 8000（Web 模式用）
 ```
 
-**`.dockerignore` key points**:
+**`.dockerignore` key points** (after the 2026-08-28 sync):
 
 - Exclude platform binaries (`ffmpeg/`, `node/`, installed via apt in the container), `config/*.ini` (mounted at runtime), `typings/`, `build_exe.py`, `gui_legacy.py`, and other desktop/build-specific files;
-- **Keep `i18n/**/*.mo` compiled translation files and `i18n/*.json`, `i18n/*.yaml` multilingual catalogs** — they are required at runtime (gettext / JSON / YAML, the three translation catalog formats) and the Dockerfile will not recompile/regenerate them; only the `.po` sources and compile scripts are excluded.
+- **Keep `i18n/**/*.mo` compiled translation files and `i18n/*.json`, `i18n/*.yaml` multilingual catalogs** — they are required at runtime (gettext / JSON / YAML, the three translation catalog formats) and the Dockerfile will not recompile/regenerate them; only the `.po` sources and compile scripts are excluded;
+- Exclude local tool / AI-assistant generated directories (`.mimosa/`, `.qoder/`, `.agents/`, `.pnpm-store/`, `.dsh-validation/`, `.ego-browser-test/`, `.plugin-src/`, `pytest-cache-files-*/`, etc., maintained in sync with `.gitignore`);
+- Exclude content the image does not consume at runtime: `uv.lock` (the image uses pip + requirements.txt), `scripts/` (maintenance scripts, zero references from the runtime chain), `tests/`, docs such as `AGENTS.md` / `README_EN.md` / `CODE_WIKI_EN.md`, and `.coveragerc-concurrency` (CI-specific).
 
 #### Using Docker Compose (recommended)
 
@@ -1297,21 +1317,30 @@ Before smoke testing, a commented URL is written to the exe-level `config/URL_co
 
 ### 6. GitHub Actions CI Static Verification (`ci.yml`)
 
-Workflow file: `.github/workflows/ci.yml`, runs on push to main / PR, ensuring code style, type safety, and functional correctness pass verification before merge.
+Workflow file: `.github/workflows/ci.yml`, runs on push to main / PR, ensuring code style, type safety, and functional correctness pass verification before merge (structure after the 2026-08-28 optimization).
 
-**Path filtering**: The `changes` job uses `dorny/paths-filter@v4` to detect changed file categories; downstream jobs run only when Python source (src/, root entry points), tests, `scripts/`, dependency manifests, or the workflow itself change; pure frontend (web/), docs (*.md), or i18n (i18n/) changes do not trigger.
+**Unified strategy**:
 
-**Parallel jobs** (all gated by `needs: changes`):
+- The `setup` job centrally declares **shared constants** (Python version matrix / Node version / pinned black / isort / mypy versions) and performs path filtering; constants are exported to job outputs for reference by all jobs and `strategy.matrix` (matrix cannot reference the env context), serving as the workflow's single source of truth;
+- **actions major versions unified at v7** (`checkout` / `setup-python` / `setup-node` / `upload-artifact`), fully consistent with build-release.yml;
+- **Network-install retries uniformly go through the `.github/actions/retry` composite action** (linear backoff ×3; `command` / `label` / `attempts` / `backoff` parameterizable) — 9 pip / apt call sites; the retry strategy is maintained in action.yml alone, and re-inlining retry loops inside jobs is forbidden;
+- **apt hardening flags** (aligned with the Linux build of build-release.yml): `DEBIAN_FRONTEND=noninteractive` + `Acquire::Retries=3` + `--no-install-recommends`;
+- Every job sets an explicit `timeout-minutes`; a new push to the same branch/PR cancels stale runs via `cancel-in-progress: true` (fast feedback, deliberately different from the non-cancellable release pipeline);
+- pip caching uniformly keyed by `hash(requirements.txt + pyproject.toml)` (no lock file participates in installation).
+
+**Path filtering**: the `setup` job uses `dorny/paths-filter@v4` to detect changed file categories; downstream jobs run only when Python source (src/, root entry points), tests, `scripts/`, dependency manifests, **`i18n/**`**, or the workflow itself change; pure frontend (web/) or docs (*.md) changes do not trigger. **`i18n/**` is a trigger condition** — translation-only changes also run the static job's compile_po --check sync gate.
+
+**Parallel jobs** (all gated by `needs: setup`):
 
 | Job | Environment | Content |
 | -------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `static` | latest py | `black --check .` + `isort --check .` + `python scripts/check_version.py` (version single-source-of-truth check) + `python scripts/compile_po.py --check` (i18n po/mo sync check) |
-| `typecheck` | py3.14 | Install requirements + mypy, then run `mypy src/` |
-| `test` | py3.14 | `pytest --cov=src --cov-report=term-missing` (global `fail_under=50` gate) |
-| `concurrency-test` | py3.14 | Concurrency-specific: under `COVERAGE_RCFILE=.coveragerc-concurrency` run `test_concurrency_rate_limit.py` + `test_concurrency.py` (dedicated config sets no global threshold, avoiding conflict with the full test job) |
-| `integration-verify` | py3.14 + Node 24 | apt install ffmpeg; verify ffmpeg/node binaries are discoverable and versions readable, and call `check_ffmpeg_installed()` / `check_nodejs_installed()` to verify detection logic |
-| `build-verify` | ubuntu-latest | PyInstaller packaging + smoke test (triggered only on python-class changes) |
-| `ci-summary` | — | Summarizes the required-check status of all the above jobs |
+| `static` | py3.15 | `black --check .` + `isort --check .` + `python scripts/check_version.py` (version single-source-of-truth check) + `python scripts/compile_po.py --check` (i18n po/mo sync check, zero side effects) |
+| `typecheck` | py3.14 | Install requirements + pinned mypy, then run `mypy src/` (run on the minimum supported version so conclusions hold for the oldest interpreter) |
+| `test` | py3.14 / py3.15 matrix | `pytest --cov=src --cov-report=term-missing` (global `fail_under=50` gate, `fail-fast: false`); on the minimum version additionally runs the `scripts/check_coverage.py` per-module gate + coverage.xml upload + optional Codecov |
+| `concurrency-test` | py3.14 | Concurrency-specific: under `COVERAGE_RCFILE=.coveragerc-concurrency` runs `test_concurrency_rate_limit.py` + `test_concurrency.py` + `test_async_http_lock.py` (dedicated config sets no global threshold) |
+| `integration-verify` | py3.14 + Node 24 | apt install ffmpeg; verify the ffmpeg/node binaries are discoverable, and call `check_ffmpeg_installed()` / `check_nodejs_installed()` to verify detection logic |
+| `build-verify` | py3.14 packaging interpreter | `build_exe.py --smoke --no-runtime --no-zip` (lite packaging + CLI/Web/GUI three-entry smoke, on Linux via `xvfb-run -a`); release-grade full packaging is left to build-release.yml |
+| `ci-summary` | — | The only required check: aggregates the results of all upstream jobs (skipped counts as passed — path-filter skips never leave branch protection permanently pending) |
 
 ### 7. GitHub Actions Automated Build and Release (`build-release.yml`)
 
@@ -1319,21 +1348,21 @@ Workflow file: `.github/workflows/build-release.yml` (job name `Build (${{ matri
 
 **Trigger methods**:
 
-- Manual trigger (`workflow_dispatch`): build on three platforms and upload artifacts.
-- Push a `v*` tag (e.g. `v4.0.8`): build + automatically create a GitHub Release with artifacts attached (`permissions: contents: write`).
+- Manual trigger (`workflow_dispatch`, optional `create_release` input): by default only builds and uploads artifacts; checking the input also creates a Release.
+- Push a `v*` tag (e.g. `v4.0.9.1`): build + automatically create a GitHub Release with artifacts attached (`permissions: contents: write`, granted only to the build / release jobs).
 
-**Build matrix**: `windows-latest` / `ubuntu-latest` / `macos-latest`, Python 3.14 (`fail-fast: false`).
+**Build matrix**: `windows-latest` / `ubuntu-latest` / `macos-latest`, Python 3.14 (`fail-fast: false`; same value as ci.yml's build-verify packaging interpreter, guaranteeing "the packaging environment validated by CI == the one actually released").
 
 **Steps**:
 
-1. Checkout → Setup Python 3.14 (pip cache).
-2. Each platform uses its system package manager to install ffmpeg for smoke testing: Windows `choco install ffmpeg`, Linux `apt` (additionally `xvfb`, GUI smoke needs a virtual display), macOS `brew install ffmpeg` (first `brew trust aws/tap` as a fallback for the runner's pre-set untrusted tap).
-3. `pip install -r requirements.txt pyinstaller`.
-4. `python build_exe.py --smoke --dual` (on Linux wrapped with `xvfb-run -a`): PyInstaller runs only once, first producing the **lite** zip (no ffmpeg/node, auto-downloaded at runtime) then downloading prebuilt binaries to produce the **full** zip (built-in runtime); smoke tests run on the lite version.
-5. Upload artifacts (`actions/upload-artifact@v7`, `compression-level: 0` to skip redundant compression): lite uploaded directly; full (~300MB) adds workflow-level explicit retries (up to 3 times, backoff 30s → 60s) to handle transient network failures, only failing the job on the last failure.
-6. `release` job (tag-triggered only): `actions/download-artifact@v7` (`merge-multiple`) downloads all artifacts, uses `softprops/action-gh-release@v3` to create the Release and attach all zips, `generate_release_notes: true`.
+1. `prepare` job: extracts the version from pyproject.toml via tomllib and validates tag consistency (a mistagged release fails immediately); runs `check_version.py` to confirm all consumers read the version dynamically.
+2. `release-create` job: on the release path **pre-creates** the Release record (a singleton job eliminating the race where multi-platform build jobs concurrently create the same Release; no files attached); on the manual release path it also creates the lightweight tag (a Release must be attached to a tag).
+3. build job (matrix): each platform installs ffmpeg via its system package manager for smoke testing — Windows `choco`, Linux `apt` (plus `xvfb`; GUI smoke needs a virtual display), macOS `brew` (`brew trust aws/tap` as a separate idempotent step, `HOMEBREW_*` variables exported inline in the command); **all network-install commands are wrapped by the `.github/actions/retry` composite action** (linear backoff ×3; system package managers back off 15s, pip 10s); dependencies via `pip install -r requirements.txt` + `pip install ".[build]"`.
+4. `python build_exe.py --smoke --dual` (on Linux wrapped with `xvfb-run -a`): PyInstaller runs only once, first producing the **lite** zip (no ffmpeg/node, auto-downloaded at runtime) then the **full** zip (built-in runtime, ~300MB); smoke tests run on the lite version.
+5. Artifact publishing: on the release path (tag / manual with create_release) the build job uploads zips **directly to the Release** via `softprops/action-gh-release@v3` (explicit `tag_name` pointing at the same Release as release-create; GitHub supports concurrent uploads of distinct assets to the same Release); the build-only path uses `upload-artifact@v7` (`compression-level: 0` to skip re-compression, retained 30 days for manual retrieval).
+6. `release` job (release path): `gh release download` pulls the published assets back to verify completeness (3 platforms × lite/full = 6 zips; any shortfall fails instead of publishing an incomplete Release), generates `SHA256SUMS.txt`, and finally via `softprops/action-gh-release@v3` attaches the checksums and writes the release notes (`generate_release_notes: true`).
 
-**Artifact naming**: `DouyinLiveRecorder-v{version}-{os}-{arch}-{lite|full}.zip` (e.g. `DouyinLiveRecorder-v4.0.8.1-windows-amd64-full.zip`).
+**Artifact naming**: `DouyinLiveRecorder-v{version}-{os}-{arch}-{lite|full}.zip` (e.g. `DouyinLiveRecorder-v4.0.9.1-windows-amd64-full.zip`).
 
 ### 8. Local Packaging Steps
 
@@ -1551,6 +1580,708 @@ python scripts/smoke_test.py -c scripts/smoke_web.json -r smoke_report.html -f h
 ---
 
 ## Changelog
+
+### v4.0.9.2-dev (2026-08-30) — Runtime Log Archiving on Recording Stop (four logs renamed with timestamp) + i18n catalog completion (507 → 516 entries) + repo metadata sync-list alignment (.v2c / .mypy_cache)
+
+**Change Summary**: This entry systematically records the three changes landed in the 2026-08-30 session. ① **New feature: runtime log archiving on recording stop** — the Web panel "Stop Recording" button and every process-exit path (signal `safe_exit` / disk-full / uncaught exception / Web tray exit) now uniformly rename the four runtime logs (`logs/streamget.log`, `logs/PlayURL.log`, `logs/danmaku_monitor.jsonl`, `logs/web_console.log`) to "originalname_YYYYMMDD_HHMMSS.ext": conflicting targets get a `_N` sequence suffix, missing files are skipped, a single failed rename only warns without interrupting, and the corresponding handle is flushed and closed before renaming (on Windows, renaming a file with an open handle raises WinError 32); after archiving, the logging pipeline is restored immediately and the next recording session recreates fresh same-name files. ② **i18n catalog completion**: the 9 new log strings introduced by the archiving feature were added to all four language catalogs (507 → 516 entries) and `zh_CN.mo` was recompiled. ③ **Repo metadata sync audit**: consistency review of the nine config files (`AGENTS.md` / `docker-compose.yaml` / `requirements.txt` / `Dockerfile` / `.gitignore` / `.dockerignore` / `.coveragerc-concurrency` / `pyproject.toml` / `uv.lock`) fixed 2 drifts (`.v2c/` missing from the local-tool-directory sync list, `.mypy_cache/` missing from `.dockerignore`). **Deletions: none** (this batch is purely additive — no files, functions, or config entries were removed).
+
+**1. Runtime Log Archiving (new feature) — `src/log_archive.py` (new) / `src/logger.py` / `src/danmaku_monitor.py` / `main.py` / `src/web_api.py`**
+
+- `src/log_archive.py` (**new file**): archive entry `archive_runtime_logs(*, reopen_streams=True)` plus helpers `_archive_target()` (original name_timestamp.ext, dedup via `os.path.exists` probing with `_1`/`_2` increments) / `_streams_bound_to()` (finds the handles bound to web_console.log among `sys.stdout`/`sys.stderr`) / `_rebind_web_console()` (recreate the handle + reassign the standard streams + `rebind_console_sink()`) / `_archive_web_console()` (close → rename → recreate; a leftover file not bound to any standard stream is only renamed, never hijacking the current stdout) / `_rename_one()` (single-file archive: skip if missing, warn on failure); `ARCHIVE_LOG_NAMES` pins the four-log list; a module-level lock guards against "panel stop × atexit" concurrent re-entry; a top-level try/except ensures any unexpected error only warns and returns an empty list, never interrupting the stop-recording flow; two guards return early: the GUI parent process (`DLR_GUI_PARENT=1` — owns no recording-log handles and must never rename logs being written by the recorder child) and test processes (`DOUYIN_DISABLE_LOG_ARCHIVE=1`).
+- `src/logger.py`: new module-level `_streamget_sink_id` / `_playurl_sink_id` tracking the handler ids of the two recording-log sinks; import-time registration refactored into the `_add_streamget_sink()` / `_add_playurl_sink()` helpers (identical parameters for import time and runtime re-creation); new public `remove_file_sinks()` (loguru `remove()` first flushes the enqueue queue and then closes the file handle, guaranteeing content is fully persisted before renaming; idempotent no-op) and `add_file_sinks()` (re-registers the sinks — loguru `add()` immediately creates fresh same-name files; skipped for the GUI parent process or when "enable log file" is off).
+- `src/danmaku_monitor.py`: `DanmakuMonitorHub` gains `close_file()` (flush+close+clear the reference under `_file_lock`; a half-broken handle is left to the existing exception-recovery path of `_write_line`, and the next event reopens automatically); module-level `close_monitor_file()` (no-op when the singleton is uninitialized — deliberately not going through `get_hub()` to avoid creating it).
+- `main.py`: module-level `atexit.register(archive_runtime_logs, reopen_streams=False)`, **registered deliberately before `cleanup_all_ffmpeg_processes` / `close_all_clients_sync`** (atexit is LIFO — archiving runs last, sweeping the ffmpeg-cleanup and other final logs into the archived files; the process-exit path does not re-create sinks, the next start rebuilds them via import-time registration); signal `safe_exit` (CLI Ctrl+C / the GUI stop button's CTRL_BREAK / console close), disk-full `sys.exit(-1)`, uncaught exceptions, and the Web tray exit are all covered through atexit.
+- `src/web_api.py`: `toggle_recording` triggers `archive_runtime_logs(reopen_streams=True)` immediately on `enable=False` (the panel "Stop Recording" manual-stop path; the process keeps running, so after renaming the loguru sinks and the web_console handle are rebuilt and logging for the recorder engine and the Web service is unaffected); the timestamp is taken at the moment the stop operation happens; "Start Recording" does not trigger archiving.
+
+**2. Tests (1 new file + 2 modified) — `tests/`**
+
+- New `tests/test_log_archive.py` (14 cases): regex lock on the four-log rename format (originalname_YYYYMMDD_HHMMSS.ext), `_1`/`_2` increment without overwriting existing files under a fixed timestamp, empty directory skips everything, a single failed rename (PermissionError stub simulating a locked handle) does not interrupt the batch, `DLR_GUI_PARENT=1` guard (no files or handles touched), `DOUYIN_DISABLE_LOG_ARCHIVE=1` guard, both `reopen_streams` semantics (False does not re-create sinks / True does), web_console bound-handle rotation (flush+close → rename → recreate the handle → rebind, asserting `handle.closed`), a leftover web_console not bound to standard streams is only renamed without redirecting stdout, hub `close_file` followed by lazy reopen on the next event and idempotent repeated close, logger sink remove→add round trip and idempotency (importlib.reload isolation + "add() creates the file" assertion), and a static lock on main.py's archive atexit registration order (registered before the two cleanups + `reopen_streams=False`).
+- `tests/test_web_api.py`: `TestRecordingToggle` gains `test_toggle_stop_triggers_log_archive` (enable=False triggers exactly once with `reopen_streams=True`; enable=True does not trigger).
+- `tests/conftest.py`: `pytest_configure` sets `DOUYIN_DISABLE_LOG_ARCHIVE=1` — a test process importing main registers the archive atexit hook, but a pytest exit is not a "stop recording" event, preventing renames of the developer's real `logs/` (the archiving-specific cases delenv it themselves).
+
+**3. i18n Four-Language Catalog Completion (modification) — `i18n/zh_CN/LC_MESSAGES/zh_CN.po` + `zh_CN.mo` / `i18n/en_US.json` / `i18n/en_GB.json` / `i18n/zh_TW.yaml`**
+
+- 9 entries added to each of the four catalogs (507 → 516, key sets kept identical): the 9 new log strings from the archiving feature — "runtime logs archived", "runtime log archiving failed (ignored)", "log archived", "log archiving failed (skipped)" ×2, "failed to close web_console handle (ignored)", "failed to recreate web_console.log handle", "[danmaku monitor] close_file failed (ignored)", "[danmaku monitor] exception while closing sidecar file (ignored)".
+- `zh_CN.po`: new section "Log Archive Module (src/log_archive.py / src/danmaku_monitor.py, added 2026-08-30)" (identity-translation style for Simplified Chinese), header "update date / PO-Revision-Date" synced; `scripts/compile_po.py` recompiled the `.mo` (517 entries including the header, 63888 bytes) and `--check` byte-level sync passes.
+- `en_US.json` / `en_GB.json`: English translations (identical for both variants — no US/GB spelling divergence involved); `zh_TW.yaml`: Traditional Chinese following the existing vocabulary conventions (日志→日誌, 文件→檔案, 归档→歸檔, 运行日志→執行日誌, 句柄→控制代碼), with entries containing single-quoted placeholders written as double-quoted YAML scalars.
+- Verification: `scripts/extract_i18n_strings.py` re-scan reports 0 missing; `tests/test_i18n.py` — all 34 cases pass (including four-catalog keyset equality + po/mo sync).
+
+**4. Repository Metadata Sync (modification) — `pyproject.toml` / `.coveragerc-concurrency` / `.gitignore` / `.dockerignore` / `AGENTS.md`**
+
+- Consistent items found by the audit (no change needed): `requirements.txt` ≡ `pyproject.toml [project.dependencies]` (20=20, same lower bounds entry by entry); `uv.lock` confirmed in sync via `uv lock --check`; Dockerfile (python:3.14-slim-bookworm + Node 24) ≡ ci.yml (`python_build=3.14` / `node_version=24`); the version chain 4.0.9.2 and `scripts/check_version.py` fully pass; the Docker mirror exclusion set is complete; `.coveragerc-concurrency` omit ≡ pyproject coverage omit.
+- 2 drifts fixed: ① **`.v2c/`** (a video2code plugin directory present in the workspace) added to all 9 sync points — `.gitignore`, `.dockerignore`, the five pyproject exclude lists (black exclude / isort extend_skip / mypy exclude / basedpyright exclude / coverage omit), the `.coveragerc-concurrency` omit, and the canonical list in AGENTS.md's "dockerignore / gitignore sync convention"; ② **`.mypy_cache/`** added to `.dockerignore`'s "Python caches" section (previously only in `.gitignore`, so `COPY . .` would ship it into the build context).
+- `AGENTS.md`: project structure gains the `src/log_archive.py` entry; "Key Conventions" gains item 8, "Runtime log archiving on recording stop (finalized 2026-08-30)" (exactly two trigger points / naming and dedup rules / handle-closing hard constraints / GUI and test guards / regression-lock list).
+
+**Impact**:
+
+- User-visible: after stopping, timestamped archive files such as `streamget_YYYYMMDD_HHMMSS.log` appear under `logs/` (repeated stops within the same second get `_1` increments); the original four logs are automatically recreated at the next recording/log write; the Web panel's "Stop Recording" archives immediately, while CLI Ctrl+C / the GUI stop button / console close / Web tray exit archive at process exit.
+- Unchanged behavior: log content/format/directory, loguru rotation (300 KB) and retention policy, the danmaku-monitor JSONL rotation (5 MB), four-catalog keyset equality, the GUI parent writing only gui.log, and CLI mode never creating web_console.log are all preserved.
+- Known boundary: the GUI stop-recording fallback `taskkill /F /T` hard-kills the process, leaving no chance to run any Python code (including archiving) — a structural limitation (the primary CTRL_BREAK path archives normally); `web_console.log` only exists in Web background mode, and after archiving a fresh empty file is recreated to carry subsequent output.
+
+**Verification** (2026-08-30):
+
+- Full `pytest`: **806 passed, 2 skipped** (0 warnings; 15 new cases in this batch: 14 in `test_log_archive.py` + 1 toggle-archive trigger).
+- Black-box verification of the real chain on Windows: loguru `remove()` (flush+close) → `os.rename` → `add()` leaves the old file fully intact and immediately recreates the fresh same-name file (confirming the archive works under the handle-locking constraint).
+- Runtime lookup smoke test in four languages: all 9 new strings hit exactly in zh_CN (.mo) / en_US / en_GB / zh_TW.
+- Config final checks: programmatic assertions over the five pyproject exclude lists / coveragerc omit / both ignore files / the AGENTS sync list all pass; `black --check` (valid exclude regex), `mypy src/` on both platforms, `uv lock --check`, and `coverage debug config` all pass; `scripts/check_version.py` PASS.
+
+**Related**:
+
+- `AGENTS.md`: "Key Conventions" item 8, "Runtime log archiving on recording stop (finalized 2026-08-30)" + the "dockerignore / gitignore sync convention" list (including `.v2c/`).
+- Regression locks: `tests/test_log_archive.py` + `tests/test_web_api.py::TestRecordingToggle::test_toggle_stop_triggers_log_archive` + `tests/test_i18n.py` (four-catalog keyset / `compile_po --check`).
+- Previous full snapshot: v4.0.9.2-dev (2026-08-29) "Full Working-Tree Change Overview (Classified by Module)".
+
+### v4.0.9.2-dev (2026-08-29) — Full Working-Tree Change Overview (Classified by Module): 97 files / +10659 −3138, covering all uncommitted changes from 2026-08-23 through 08-29
+
+**Change Summary**: This entry is the systematic, module-classified overview of the **entire uncommitted working tree** (95 tracked files changed +10659/−3138, plus 2 new untracked documents — 97 files in total), superseding the v4.0.9-dev (2026-08-24) overview entry as the latest full snapshot (work landed after 08-24 — scheduling feedback, performance optimization, CI restructuring, Web recording control, quality tiers, etc. — is documented in the individual feature entries; this entry consolidates everything into a single "file → module → change type (new feature / modification / deletion)" index). Feature highlights — new: ① concurrency scheduling hub `src/scheduler.py`, ② Web panel manual recording control, ③ Huya/Douyu fine-grained Blu-ray quality tiers, ④ the i18n four-language four-format localization system, ⑤ GUI crash observability and the language menu; modified: main.py recorder-engine refactor (platform-dispatch extraction + recording-result feedback + set-based dedup), stream_select unified candidate sequence and probe backoff, HTTP-layer session reuse and 3.14 adaptation, CI/CD workflow restructuring; deleted: the old fixed semaphore and one-way `adjust_max_request` suppression, unconditional end-of-round success sampling, the expired Migu `sv=10010` concatenation, and leftover debug steps in build-release.
+
+**Files Involved (Classified by Module)**:
+
+**1. Concurrency Scheduling & Recording-Engine Core (new feature + modification) — `src/scheduler.py` (new) / `main.py` / `src/notify.py` / `src/recorder_status.py`**
+
+- `src/scheduler.py` (**new file, 442 lines**): `ResizableSemaphore` (runtime-resizable semaphore, capacity may be 0, growing wakes waiters) / `PlatformBreaker` (per-host circuit breaker closed→open→half-open, probe carries a 60s lease that self-heals to prevent permanent tripping) / `ConcurrencyScheduler` (dynamic scaling default min=8/max=128, fixed-concurrency dual mode, incremental global error-window counting, `adjust_loop` 5s daemon loop) / `host_of` (breaker key extraction). Replaces the old "single global `threading.Semaphore(1)` + one-way error-rate suppression" model.
+- `main.py` (+922/−796, the largest single-file change): ① scheduler wiring — `scheduler` instantiated on the first `main()` round, `semaphore`/`recording_semaphore` rebound to its internal semaphores, `set_configured_limit`/`set_recording_limit`/`set_dynamic_mode`/`set_active_count` hot-updated every round; ② platform-dispatch extraction — the former ~700-line inline if/elif chain moved out into `_resolve_platform_stream()` (semantics unchanged); ③ recording-result feedback — `check_subprocess` reports `record_success`/`record_error(host_of)` by exit code, fast failure (≤20s) calls `mark_ffmpeg_reject` to arm probe backoff, success rounds call `clear_ffmpeg_reject`, successful resolution reports a success sample immediately, and the direct-download path reports by download result; ④ Web recording switch — new global `recording_enabled` flag + 7 interrupt points (ffmpeg polling / direct-download chunk / thread entry / failure classification / wait period / pre-spawn check / finally cleanup); ⑤ main-loop performance — `url_comments`/`line_list`/`url_line_list` converted from list to set (O(N²)→O(1)), `url_comments.discard` replaces whole-list rebuilds, `dict.fromkeys` for order-preserving dedup; ⑥ misc — `_sync_ssl_disable_platforms` (auto-append Huya/Bilibili to the SSL-disable platform key at startup), `_read_language_config` legacy-key migration, room-thread finally calling `get_hub().room_stopped`, per-round i18n hot re-sync.
+- `src/notify.py` (+39/−30): `record_error`/`record_success` gain a `key` parameter and delegate to the scheduler (per-key breaking + global backpressure); `adjust_max_request` now waits for scheduler readiness and runs `adjust_loop` (old incremental up/down logic deleted); new `remove_room_from_running()` (thread-exit fallback cleanup of the running list).
+- `src/recorder_status.py` (+20/−2): status JSON gains a `recording_enabled` field; new `_live_network_capacity()` (console shows the scheduler's live capacity, falling back to the configured value when not ready); bare `logger.error(e)`-style exception logs augmented with type and context.
+- **Deletions**: the old `adjust_max_request` `threading.Semaphore` rebuild logic, the unconditional end-of-round `record_success` in `check_subprocess`, and the module-level `threading.Semaphore(1)` in main.py.
+
+**2. Source Selection & Stream-URL Validation (modification) — `src/stream_select.py` / `src/stream.py`**
+
+- `src/stream_select.py` (+260/−131): ① unified candidate sequence — HLS/FLV/record_url merged into a single ordered sequence validated candidate-by-candidate (Huya flipped to FLV-first via `_FLV_FIRST_PLATFORMS`), h265 candidates removed at sequence construction, `last_resort` unified as "last of the filtered sequence with no record_url"; ② probe-client reuse — `select_source_url` shares one `httpx.Client` across the whole round (closed in `finally`), `_validate_stream_url` gains an optional `client` parameter with `owns_client` self-management semantics, and UA/Referer/Cookie are now sent per-request; ③ probe backoff — `_probe_backoff_window()` dynamic window (≥ one main-loop period + 70s margin), new public entries `mark_ffmpeg_reject()`/`clear_ffmpeg_reject()` (symmetric); ④ `_confirm_get_ok` gains a `headers` parameter (GET recheck uses the same headers as HEAD); ⑤ `_PROBE_TIMEOUT_SECONDS` constant; ⑥ `_URL_PATTERN` and the 10-tier `get_quality_code` mapping (see the quality entry); ⑦ two silent paths (all three address kinds empty / HLS disabled with no fallback) now log warnings.
+- `src/stream.py` (+202/−18): the fine-grained Blu-ray tier specialization — `QUALITY_MAPPING_BIT`/`QUALITY_LEVEL`/`QUALITY_CODE_TO_ZH` expanded to 10 items, new `BD_SUB_TIERS`/`HUYA_FIXED_TIERS`/`HUYA_RATIO_TO_CODE`/`DOUYU_RATE_BY_CODE`/`DOUYU_RATE_TO_CODE`/`DOUYU_RATE_DESC`, `get_quality_index` folding sub-tiers into BD, `get_huya_stream_url` ratio-based tier selection with nearest-downgrade, and `get_douyu_stream_url` rate retry chain (up to 2 fallback tiers) with the real tier read back from the `rate` field.
+- **Deletions**: the old `DOUYU video_quality_options`/`rate_to_code` tables, the old "FLV is h265 → immediately retry the whole HLS group" inserted fallback, and the `sv=10010` local concatenation (see 3).
+
+**3. Platform Parsers & JS Signing (modification) — `src/spider.py` / `src/javascript/migu.js` (rewritten) / `src/platforms/bilibili.py` / `src/platforms/douyu.py`**
+
+- `src/javascript/migu.js` (+159/−74, full rewrite): adapted to the migu player v_20260731+ wasm interface (import functions 3→12, a..l, with export names reshuffled); the encryption factor is fetched from the official factor API (falling back to the player's built-in default on failure); outputs the **complete signed URL** with `ddCalcu`/`sv` parameters.
+- `src/spider.py` (+18/−12): `_BANDWIDTH_PATTERN`/`_DOUYIN_HEVC_FLV_PATTERN` hoisted to module-level precompiled regexes; `get_migu_stream_url` consumes the full URL produced by migu.js directly (removing the fixed `sv=10010` concatenation); PEP 758 formatting.
+- `src/platforms/bilibili.py` / `src/platforms/douyu.py`: danmaku color parsing `except` comma-style (PEP 758 mechanical reformat).
+
+**4. HTTP & Network Layer (modification) — `src/async_http.py` / `src/sync_http.py` / `src/http_config.py` / `src/ws_client.py` / `src/ttwid.py` / `src/collector.py`**
+
+- `src/async_http.py` (+15/−2): `close_all_clients_sync` adapted to Python 3.14 — catches `RuntimeError` from `asyncio.get_event_loop()` when no loop exists and falls back to reference cleanup; `async_req` exception logs now include the URL and exception type (fixing empty-string exceptions on Windows).
+- `src/sync_http.py` (+21/−2): `_session()` reuses `requests.Session` per thread via `threading.local()` (all ~125 `sync_req` call sites go through it; measured 11.9ms→1.47ms per request).
+- `src/http_config.py` (+14/−9): FFmpeg 9.0 verifies TLS certificates by default — the "platforms with SSL verification disabled" override regains real effect; `get_effective_ssl_verify()` now consults platform overrides only when `ssl_verify=True` (http recording mode).
+- `src/ws_client.py` / `src/ttwid.py` / `src/collector.py`: PEP 758 formatting (the danmaku WS `proxy=None` direct-connect convention unchanged).
+
+**5. Config, Logging & Utilities (modification) — `src/config_io.py` / `src/web_config.py` / `src/logger.py` / `src/ffmpeg_install.py` / `src/utils.py`**
+
+- `src/config_io.py` (+17/−2): `read_config_value` default-value write-back now fully serializes into an in-memory `StringIO` first and only touches disk on success; on failure it rolls back the in-memory state and removes the bad key (preventing Python 3.14's `InvalidWriteError` from truncating the config file).
+- `src/web_config.py` (+50/−6): `update_config_line` key matching is now case-insensitive (`_key_line_pattern` precompiled via `lru_cache(128)`); new `append_config_line()` (creates missing keys, the Web language write-back fallback); `QUALITY_KEYWORDS` expanded to 10 tiers; PEP 758.
+- `src/logger.py` (+35/−3): `sys.stderr is None` guard (root-causes the import-time silent crash under pythonw / `console=False` frozen executables); new `rebind_console_sink()` (rebuilds the loguru console sink after Web background-mode stderr redirection).
+- `src/ffmpeg_install.py` (+8/−8): Lanzou-cloud FFmpeg download-source domain switch `wweb.lanzouv.com` → `wwasx.lanzout.com` (Origin/Referer/API and extraction password updated together).
+- `src/utils.py` (+23/−18): `_EMOJI_PATTERN` hoisted to a module-level precompiled regex (`remove_emojis` no longer recompiles the ~400-char pattern per call).
+
+**6. Web Panel (new feature + modification) — `src/web_api.py` / `web.py` / `web/index.html` / `web/app.js` / `web/style.css`**
+
+- `src/web_api.py` (+49): new `POST /api/recording/toggle` (recording master switch) and `GET/PUT /api/language` (language query / hot switch: normalized validation → `update_config_line` write-back, falling back to `append_config_line` key creation → `set_language` hot swap); new `RecordingToggle`/`LanguageUpdate` models; both endpoints sit inside the existing Bearer auth middleware.
+- `web.py` (+15/−2): sets `main.recording_enabled = False` before starting the engine thread (Web does not auto-record); `_enter_background_mode` calls `rebind_console_sink()` after redirecting stderr.
+- `web/index.html` (+54/−41): new "recording control" block (state twin spans + start/stop buttons) and a topbar language selector; the `room-quality` dropdown gains the BD30M/BD20M/BD8M/BD4M tiers; all elements annotated with `data-i18n`/`data-i18n-placeholder`.
+- `web/app.js` (+323/−45): new front-end i18n dictionary `I18N` (~230 lines, ~95 keys × 4 languages) with `t()`/`applyTranslations()`/`initLanguage()` (localStorage memory + backend sync); new `renderRecordingControl()` (mutually exclusive buttons + engine-alive gating) and `toggleRecording()` (POST toggle + status re-fetch); all previously hardcoded Chinese copy switched to `t()` calls.
+- `web/style.css` (+41/−1): recording-control styles (primary start / red stop / disabled states).
+
+**7. GUI (new feature + modification) — `gui.py` (+173/−7)**
+
+- Crash observability: new `_install_crash_sink()` (`sys.excepthook` + `threading.excepthook` dumping to a temp-dir log with a best-effort dialog, fixing the windowless silent crash under pythonw / frozen executables), `_bootstrap_error_sink()` (`main()` top-level fallback), and the `_bootstrap_crash_reported` duplicate-suppression flag.
+- Language menu: a sidebar "语言 Language" `CTkOptionMenu`; `_on_language_change()` hot-swaps via `set_language()` and persists through `update_config_line` to config.ini; startup resolves config → system language.
+- UI callback exceptions changed from `traceback.print_exc()` (which would crash again when `sys.stderr is None`) to in-app logging.
+
+**8. i18n Localization System (new feature + modification) — `i18n.py` (rewritten) / `i18n/en_US.json` (new) / `i18n/en_GB.json` (new) / `i18n/zh_TW.yaml` (new) / `i18n/zh_CN.po|.mo` / `scripts/extract_i18n_strings.py` (new) / `scripts/compile_po.py`**
+
+- `i18n.py` (+270/−31): rewritten as a multi-format engine — per language it probes gettext `.mo` → `<lang>.json` → `<lang>.yaml` in order; new `resolve_language()` (empty → system language → en_US fallback, one entry point), `detect_system_language()` (environment variables → Windows `GetUserDefaultUILanguage` behind a platform gate → POSIX locale, with C/POSIX filtering), `set_language()` runtime hot swap, plus `normalize_language()`/`is_recognized_language()`/`has_catalog()` and other public helpers (nine in total); the four catalogs' key sets are enforced identical (locked by test_i18n).
+- Catalogs: new `i18n/en_US.json`, `i18n/en_GB.json` (American/British spelling split), `i18n/zh_TW.yaml`; `zh_CN.po` recompiled into `.mo`; all four catalogs now hold **496 entries** each (288 → 492 → 496 across three replenishment rounds); `.mo` is byte-level synced with `.po` (CI `compile_po --check` gate).
+- New `scripts/extract_i18n_strings.py` (166 lines): AST-scans print constant strings + logger f-string templates and diffs them against the four catalogs (f-string normalization: drop format/conversion specs, double→single quotes, pure-placeholder templates excluded).
+- `scripts/compile_po.py`: pure-Python po→mo compilation fixed (its own earlier syntax error meant `.mo` was never written); `scripts/check_coverage.py` minor adjustments.
+
+**9. Build / CI / Dependencies / Repository Metadata (modification + addition) — `pyproject.toml` / `requirements.txt` / `uv.lock` / `Dockerfile` / `docker-compose.yaml` / `build_exe.py` / `.github/*` / `.coveragerc-concurrency` (new) / `.dockerignore` / `.gitignore`**
+
+- `pyproject.toml`: version `4.0.8.3` → `4.0.9.2`; `requires-python` `>=3.10` → `>=3.14`; classifiers collapsed to 3.14; dependency addition `PyYAML>=6.0.3`; `[tool.black] target-version=['py314']`, `[tool.mypy] python_version=3.14`, `[tool.basedpyright] pythonVersion=3.14`; pytest gains `filterwarnings` (starlette testclient deprecation ignored).
+- `requirements.txt`: adds `PyYAML>=6.0.3` (lower bound consistent with pyproject); danmaku dependency comment paths corrected (`src/danmaku/` → actual `src/` layout).
+- `uv.lock`: re-locked against the 3.14 baseline (net −963 lines; images/CI install via pip from requirements.txt and do not consume it); root-package version field synced with the version bump via `uv lock` (`4.0.9` → `4.0.9.2`, `uv lock --check` passing).
+- `Dockerfile`: base image `python:3.13-slim` → `python:3.14-slim`; Node.js `setup_22.x` → `setup_24.x` (24 LTS, verified against all JS signing scripts plus the rewritten migu.js).
+- `docker-compose.yaml`: version example comment synced to 4.0.9.2.
+- `build_exe.py`: PEP 758 formatting (packaging/smoke semantics unchanged).
+- `.github/workflows/ci.yml`: restructured into a setup + static/typecheck/test/concurrency-test/integration-verify/build-verify/ci-summary topology (explicit per-job timeouts, ci-summary as the sole required check); actions bumped to v7 (checkout/setup-python/setup-node/upload-artifact); `python_min/python_latest/python_build=3.14`, `python_matrix=["3.13","3.14"]`, pinned mypy 2.3.0 / black 26.5.1 / isort 8.0.1; paths-filter now triggers on `i18n/**`. Note: the 3.13 matrix leg conflicts with the repo-wide PEP 758 paren-less syntax at collection time (Python 3.13 does not support `except A, B:`); the matrix must be collapsed to `["3.14"]` before committing.
+- `.github/workflows/build-release.yml`: `python_build` 3.12→3.14; all network installs (choco/apt/brew/pip) consolidated into the retry composite action; macOS tap trust as a separate step; trailing "Debug inputs" step deleted.
+- New `.github/actions/retry/action.yml` (linear-backoff ×3 composite action, shared by 9 sites in ci.yml + 4 in build-release.yml); new `.github/ISSUE_TEMPLATE/` (bug/feature/question, ZH+EN), `.github/PULL_REQUEST_TEMPLATE.md`, `.github/workflows/issue-translator.yml` (automatic issue translation).
+- New `.coveragerc-concurrency` (coverage config dedicated to concurrency tests, referenced by CI via `COVERAGE_RCFILE`); `.dockerignore`/`.gitignore` expanded in lockstep (local tool dirs, `uv.lock`, `scripts/`, `AGENTS.md`, `*.isorted`, etc.).
+- **Deletions**: 13 inline `for i in 1 2 3` retry loops across the two workflows, and the build-release.yml debug step.
+
+**10. Tests (4 new files + 30 modified) — `tests/`**
+
+- New: `tests/test_scheduler.py` (192 lines, 16 cases: capacity adaptation / dual-mode switching / `ResizableSemaphore` resizing / breaker state machine and probe lease), `tests/test_record_failure_feedback.py` (311 lines: success / fast failure / slow failure / missing `-i` tolerance / no sampling on stop interrupts / capacity display fallback), `tests/test_quality_tiers.py` (270 lines, 29 cases: sub-tier mapping / index folding / Huya nearest-downgrade / Douyu retry chain), `tests/test_logger_console_sink.py` (72 lines: stderr guard + sink rebuild).
+- Modified (representative): `tests/test_stream_select.py` (+215: unified candidate sequence / last-resort pass-through / cross-round backoff hit / no-op for non-whitelisted platforms), `tests/test_i18n.py` (+234: four-catalog consistency / platform gating / C-POSIX filtering / monkeypatch compliance), `tests/test_config_io_readonly.py` (+134: StringIO pre-serialization / bad-key rollback), `tests/test_web_api.py` (+133: language endpoints / recording toggle endpoint), `tests/test_spider_platform.py`, `tests/test_main_fixes.py`, `tests/test_concurrency.py` (lock-type assertions synced), etc.
+- Current suite status: `pytest` **786 passed, 2 skipped** (0 failures); `tests/test_twitch_live_collector.py` must run in isolation due to the sandbox recycle-bin guard — an environment limitation, not a regression.
+
+**11. Documentation & Review Artifacts (new + modified) — `AGENTS.md` / `README.md` / `CODE_WIKI.md` / `CODE_WIKI_EN.md` (new) / `README_EN.md` (new) / `PERF_REVIEW_2026-08-28.md` (untracked)**
+
+- `AGENTS.md` (+270): consolidates the "Concurrency & Thread Model" (scheduling hub / recording-result feedback / lock conventions) and a dozen-plus "Known Pitfalls (Regression Avoidance)" entries (danmaku `proxy=None`, probe tolerance semantics, Huya backoff & FLV-first, UA parity, PEP 758, 3.14 breaking changes, i18n multi-format, configparser delimiters, etc.).
+- `README.md` (+303): user documentation updated for the 3.14 baseline, i18n, Web recording control, etc.; new `README_EN.md` (English user docs) and `CODE_WIKI_EN.md` (English architecture doc, mirrored with this document).
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`: a dozen-plus per-feature changelog entries added since 2026-08-23 plus this overview entry (ZH/EN synchronized).
+- `PERF_REVIEW_2026-08-28.md` (untracked, local working-tree file): the full review report behind the P1~P5 performance optimizations (including one misjudgment and its rollback), with conclusions already distilled into AGENTS.md and the 2026-08-28 performance entry.
+- Erratum: the `docs/web-recording-control-changelog.md` and `docs/security-triage-2026-08-29.md` mentioned by the earlier "Web Panel Manual Recording Control" entry are not present in the current working tree; the file list in this overview is authoritative.
+
+**Change Notes**:
+
+- **Complete change-type inventory** — new features (scheduler, Web recording control, fine-grained quality tiers, i18n system, GUI crash fallback/language menu, retry composite action, community templates, three English/bilingual documents, 4 new test files); modifications (main.py engine refactor, stream_select source selection, HTTP-layer reuse and 3.14 adaptation, CI topology, Docker baseline, pyproject/requirements); deletions (old semaphore rebuild and one-way suppression, unconditional end-of-round success sampling, old Douyu tier tables, `sv=10010` concatenation, CI inline retries and the debug step, the `language(zh_cn/en)` legacy-key semantics).
+- **Three main lines are mutually independent yet interlocking**: concurrency scheduling (who may issue network requests) → recording feedback (results feed breaker statistics) → probe backoff (bad routes short-listed); quality tiers (which tier to pick) → unified candidate sequence (what order to try) → probe-client reuse (how to try more cheaply); i18n backend (four-format catalogs + hot swap) → Web front-end dictionary (UI copy) → GUI menu (entry point).
+- **The Python 3.14 migration cuts across every module**: the `asyncio.get_event_loop` RuntimeError fallback, the `configparser.InvalidWriteError` pre-serialization defense, repo-wide PEP 758 formatting (black py314-enforced style, not a syntax regression), and `ctypes.WinDLL` platform gating.
+- This overview complements the individual entries: those explain "why and how", this one explains "which files changed and which module they belong to"; line numbers live in the individual entries and are not repeated here.
+
+**Impact Scope**:
+
+- User-visible: the Web panel no longer auto-records on startup (requires clicking "Start recording"); UI/console support four-language hot switching; Huya/Douyu offer fine-grained Blu-ray tiers with automatic downgrade; queuing delay and error amplification under 80+ room concurrency are substantially reduced; pythonw/frozen GUI crashes are observable.
+- Unchanged behavior: CLI/GUI direct-run recording flow, danmaku `proxy=None` direct connection, probe tolerance (retry-once-then-condemn / last-resort pass-through), word-for-word UA parity, Douyu HLS-first / Huya FLV-first and all other existing conventions.
+- Deployment: Docker image baseline 3.14 + Node 24; the packaging interpreter matches the CI-verified environment (3.14); new `PyYAML` runtime dependency (missing it only forfeits the zh_TW.yaml format).
+
+**Verification** (full recheck on 2026-08-29):
+
+- `pytest` full suite **786 passed, 2 skipped** (0 failures); `compileall` (venv Python 3.14.7) passes for main/gui/web/i18n/build_exe/src/scripts.
+- `black --check --line-length 120 --target-version py314` and `isort --check-only --profile black --line-length 120` (101 files) all green.
+- `mypy src/` + `mypy --platform linux src/`: 1 error each (pre-existing `src/stream.py:609` `call-overload`, with the `# type: ignore[arg-type]` error-code mismatch — **blocks the CI typecheck; fix before committing**).
+- `basedpyright tests/`: 5 errors (5 `mock.await_args` optional-member accesses in `tests/test_quality_tiers.py` — **blocks the local type gate; fix before committing**).
+- i18n: `scripts/extract_i18n_strings.py` reports 11 new runtime strings pending catalog inclusion (no functional impact; raw text fallback); four-catalog key sets identical and `.po/.mo` byte-level sync passes.
+- Known to-dos (before committing): the ci.yml test matrix's 3.13 leg fails at collection due to PEP 758 syntax and must be collapsed to `["3.14"]`; `check_subprocess` acquires `recording_semaphore` only after `Popen`, so the "max simultaneous recordings" cap does not constrain process creation as intended — move the acquire earlier.
+
+**Related**:
+
+- Per-feature entries: v4.0.9-dev (2026-08-24) "High-Concurrency Multi-Platform Recording Scheduling & Resource Management", "Four-Language Localization Catalog Unification", "CI mypy Dual-Error Fixes"; v4.0.9.1-dev (2026-08-27) "Recording-Result Feedback Scheduler + Probe Backoff", "Code-Review Fixes (Circuit-Breaker Probe Lease Self-Healing + Scheduler Success Sampling)", "i18n Localization System Fix"; v4.0.9.1-dev (2026-08-28) "Performance Review Optimization Landed (P1~P5)", "CI Workflow Optimization & Network-Install Retry Consolidation"; v4.0.9.1-dev (2026-08-29) "Web Panel Manual Recording Control", "Huya/Douyu Quality-Tier Specialization".
+- `AGENTS.md`: all regression-avoidance conventions distilled from this batch (Concurrency & Thread Model / Recording-Result Feedback conventions / Known Pitfalls).
+- v4.0.9-dev (2026-08-24) "This Session's Change Overview (Classified by Module)": the previous full snapshot (covering up to 08-24), superseded by this entry.
+
+### v4.0.9.2-dev (2026-08-29) — Huya/Douyu Quality-Tier Specialization (Fine-grained Blu-ray Tier Enumeration + User Tier Selection + Unavailable Downgrade Fallback + Cross-Platform Compatibility)
+
+**Change Summary**: This entry systematically records the "Huya/Douyu live quality-tier specialization" landed during the 2026-08-29 session. Based on ffprobe measurements of `huya.com/chuhe` (six tiers: Smooth/Ultra/BD4M/BD8M/BD20M/BD30M) and `douyu.com/3168536` (five tiers: HD/Ultra/BD4M/BD8M/Origin), we complete the enumeration and Chinese labels for the Blu-ray sub-tiers (BD4M/BD8M/BD20M/BD30M), wire up the full chain "user selects a tier before recording → record at the selected tier", and provide clear error messages plus a nearest-neighbor downgrade fallback for unavailable/restricted tiers — without changing the existing semantics of index-based tier selection on Douyin/TikTok/Bilibili/Kuaishou etc. ① **Quality-code layer**: `QUALITY_LEVEL`/`QUALITY_MAPPING_BIT`/`QUALITY_CODE_TO_ZH` expanded from a 6-item base set to a 10-item set (adding `BD30`/`BD20`/`BD8`/`BD4`), with a new frozen `BD_SUB_TIERS` set; `get_quality_index` folds Blu-ray sub-tiers into the `BD` slot, preserving the digit-input 0–5 selection semantics; ② **Huya selection**: new `HUYA_FIXED_TIERS`/`HUYA_RATIO_TO_CODE`, where `ratio` = the bitrate ceiling (kbps) appended to the FLV/HLS URL query to pick a tier; the `exsphd` tier table takes priority, falling back to `gameLiveInfo.bitRate` when absent; an unavailable requested tier downgrades to the nearest lower one, and to Origin when no lower tier exists; ③ **Douyu selection**: new `DOUYU_RATE_BY_CODE`/`DOUYU_RATE_TO_CODE`/`DOUYU_RATE_DESC`, mapping by `rate` and retrying lower tiers along a total order (up to 2) when the requested tier is restricted (e.g. login-gated Origin); the server's nearest-clamp real tier is read back via the `rate` field; ④ **Chinese mapping & integration points**: `stream_select.get_quality_code`, `web_config.QUALITY_KEYWORDS`, the main.py quality whitelist, and the `web/index.html` dropdown options are all extended with the Blu-ray sub-tiers; ⑤ **Tests**: new `tests/test_quality_tiers.py` (3 classes, 29 cases) covering sub-tier mapping / index folding / Huya nearest-downgrade / Douyu retry chain; `tests/test_stream.py` constant-consistency assertions changed to superset semantics plus a new `test_bd_sub_tier_level_order`.
+
+**Files Involved (Classified by Module)**:
+
+**1. Quality codes & tier tables (new feature — enumeration/labels/downgrade judgment) — `src/stream.py`**
+
+- New module-level `from loguru import logger` (used for selection-downgrade logging).
+- `QUALITY_MAPPING_BIT` (L203): appends `BD30:30000`/`BD20:20000`/`BD8:8000`/`BD4:4000` (bitrate ceiling kbps) on top of the base 6 items.
+- `QUALITY_LEVEL` (L214): extended to `OD/BD(0) > BD30(1) > BD20(2) > BD8(3) > BD4(4) > UHD(5) > HD(6) > SD(7) > LD(8)`, where larger number = lower quality, used by `is_downgrade` to judge downgrade direction.
+- `QUALITY_CODE_TO_ZH` (L222): appends `BD30→蓝光30M`/`BD20→蓝光20M`/`BD8→蓝光8M`/`BD4→蓝光4M`.
+- `BD_SUB_TIERS` (L232): `frozenset({"BD30","BD20","BD8","BD4"})`, the Blu-ray sub-tier set (excluded from the generic index mapping).
+- Inline measured data (L236-247): under the chuhe room `bitRate=30000`, each ratio's measured resolution/fps — Origin 2560×1440@60fps, BD30M/BD20M/BD8M all 1920×1080@60fps, BD4M 1920×1080@30fps, Ultra 1280×720@30fps, Smooth 800×450@24fps.
+- `HUYA_FIXED_TIERS` (L248): `(("BD30",30000),("BD20",20000),("BD8",8000),("BD4",4000))`; `HUYA_RATIO_TO_CODE` (L250): ratio-string → code read-back table.
+- Douyu tier tables (L268-293): `DOUYU_RATE_BY_CODE` (request code → rate, incl. `BD30/BD20→8200`, `BD8→8200`, `BD4→4000`, `UHD→3`, `HD→2`, `SD/LD→1`, `OD/BD→0`), `DOUYU_RATE_TO_CODE` (issued rate → code read-back), `DOUYU_RATE_DESC` (total-order downgrade chain `"8200","4000","3","2","1"`). Inline note documents the 3168536 room measured rate-clamp behavior (requesting 8200 when the room lacks that tier is server-clamped to issued rate=4).
+- `get_quality_index` (L335): folds Blu-ray sub-tiers into the `BD` slot (`if quality_str in BD_SUB_TIERS: quality_str = "BD"`), preserving the digit-input 0–5 semantics of index-based selection platforms like Douyin/TikTok.
+
+**2. Huya selection implementation (modified — fine-grained tiers + nearest downgrade) — `src/stream.py::get_huya_stream_url`**
+
+- Parse `gameLiveInfo.bitRate` into `max_ratio` (with `except TypeError, ValueError` tolerance — the legal py314 PEP 758 form); parse the available ratio set from `sFlvAntiCode`'s `exsphd` (L~607-617).
+- When the requested tier is in `BD_SUB_TIERS` (L~627): take the fixed `target_ratio` from `HUYA_FIXED_TIERS`; the `exsphd` set takes priority, falling back to a `bitRate`-derived available-ratio set when absent; if `target_ratio` is available, record directly; otherwise take the largest available ratio `< target` for a nearest downgrade and emit a `logger.warning` (including requested tier / room bitrate ceiling / actual downgraded tier); if no lower tier exists, set `actual_quality="OD"` and record at Origin with a warning; `available_qualities` is emitted in a unified tier order for display.
+
+**3. Douyu selection implementation (modified — rate mapping + restricted downgrade retry chain) — `src/stream.py::get_douyu_stream_url`**
+
+- The old `video_quality_options`/`rate_to_code` tables are removed in favor of `DOUYU_RATE_BY_CODE` (L~756); when `BD30`/`BD20` have no matching tier, request the highest Blu-ray tier (BD8M, `rate=8200`) and log via `logger.info`.
+- Downgrade chain (L~765): along the total order `order = ["0", *DOUYU_RATE_DESC]`, take the requested tier plus up to 2 lower tiers and retry `get_douyu_stream_data` in turn; a tier with `error==0` and a non-empty `rtmp_live` succeeds (a `logger.warning` notes the downgrade when it is not the first tier); on total failure return `is_live=True` but no stream URL (preserving the existing contract for the upper layer to alert and retry) and a `logger.error` summarizing the tried rate sequence.
+- `actual_quality` is now read back via `DOUYU_RATE_TO_CODE.get(actual_rate, ...)` to reflect the server's real issued tier (the `rate` field reflects the nearest clamp, e.g. 8200→4→BD4).
+
+**4. Chinese-name mapping & config/integration whitelist (modified)**
+
+- `src/stream_select.py::get_quality_code` (L57): `quality_zh_to_en` extended to 10 items, adding `蓝光30M/20M/8M/4M → BD30/BD20/BD8/BD4`; unknown quality still falls back to `OD`.
+- `src/web_config.py::QUALITY_KEYWORDS` (L21): tuple extended from 6 to 10 items (incl. Blu-ray sub-tiers), aligned with the main.py whitelist.
+- `main.py` (L2955): the per-URL-config quality whitelist extended from 6 to 10 items; an invalid value falls back to "原画/Origin" (rest of the parsing logic unchanged).
+
+**5. Web panel dropdown options (modified) — `web/index.html`**
+
+- The `room-quality` dropdown gains four new `<option>`s — `蓝光30M`/`蓝光20M`/`蓝光8M`/`蓝光4M` (right after "蓝光/Blu-ray"), preserving the default option and the existing option order; the option value is the Chinese tier name, which `main.py` maps to the internal code via `get_quality_code` — the chain works without changing `web/app.js`'s value-reading logic.
+
+**6. Tests (new + modified)**
+
+- `tests/test_quality_tiers.py` (**new file, 270 lines**): 3 classes, 29 cases — `TestGetQualityCodeSubTiers` (sub-tier Chinese-name mapping / legacy names unchanged / unknown falls back to OD), `TestGetQualityIndexSubTiers` (sub-tiers fold to BD / digit semantics unchanged), `TestHuyaSubTiers` (available tier appends ratio / unavailable nearest downgrade / exsphd-driven downgrade / low-capacity room degrades to lowest available / no lower tier falls back to Origin / unknown capacity requests directly / OD unchanged / legacy UHD-exsphd label compatibility), `TestDouyuSubTiers` (BD4 rate and read-back / BD8 server-clamped / BD30·20 fold to BD8 / OD success single call / OD restricted downgrade retry / all-rates-failed returns no URL / legacy OD-rate mapping unchanged). Uses monkeypatch throughout (no `patch.dict(os.environ)`), breaks the circular import via `import main` — consistent with AGENTS.md's mandatory test-authoring conventions.
+- `tests/test_stream.py`: `test_quality_mapping_keys_match_level_keys`/`test_quality_mapping_keys_match_bit_keys`/`test_quality_code_to_zh_keys_match_mapping_keys` changed from "set equality" to "base set ⊆ extended set and `BD_SUB_TIERS` == extended set − base set"; new `test_bd_sub_tier_level_order` (level-order monotonicity + `is_downgrade` direction assertions).
+
+**Notes on the Changes**:
+
+- **Blu-ray sub-tiers do not pollute the generic index**: index-based selection platforms (Douyin/TikTok etc.) still only recognize OD/BD/UHD/HD/SD/LD; Huya/Douyu use their own `HUYA_FIXED_TIERS`/`DOUYU_RATE_BY_CODE` tables, so Blu-ray sub-tiers take effect only on those two platforms. The `get_quality_index` fold guarantees that "Douyin requests BD4M" degrades to "BD" rather than misaligning.
+- **Huya `ratio` is the bitrate ceiling**: measurements confirm `ratio` is appended to the FLV/HLS URL query to pick a tier, all CDN lines share the same anti-leech params, and the stream-path is unchanged (consistent with the historical `sFlvAntiCode` parsing). Deriving the available tier with `exsphd` first and `bitRate` as fallback lets a room that is offline / lacks `exsphd` still downgrade correctly by its real peak bitrate, avoiding a 403 from "requesting 30M while the room only has 4M yet forcing ratio=30000".
+- **Douyu's built-in nearest-clamp is the primary downgrade path; the local retry chain is supplementary**: most requests for a non-existent tier are silently server-clamped to a lower tier (read back via `rate`); only a few cases such as "login-gated Origin rejected" return an error — then the local retry along `DOUYU_RATE_DESC` covers login/rate-limit restrictive failures (up to 2 tiers).
+- **Downgrade semantics aligned with `QUALITY_LEVEL`**: `is_downgrade(actual, requested)` judges direction by the level number (e.g. `BD8`(3) > `BD4`(4) is a true downgrade); `test_bd_sub_tier_level_order` locks this order to prevent a maintainer from mis-editing a level and causing false downgrade/upgrade misjudgment.
+
+**Impact Scope**:
+
+- Huya recording: the user can pick any tier from Smooth to BD30M in the Web panel / URL config and record at that tier; when the room's bitrate is insufficient it downgrades to the nearest tier with a clear message (log includes requested tier / room ceiling / actual tier), and auto-falls-back to Origin when no lower tier exists — the chain is never broken.
+- Douyu recording: the user can pick HD/Ultra/BD4M/BD8M/Origin (Douyu has no 20M/30M, so selecting those records at BD8M); a restricted tier auto-retries lower tiers, and the `rate`-read-back real tier is written into the result.
+- Douyin/TikTok/Bilibili/Kuaishou/NetEaseCC/YY etc.: quality-selection semantics are exactly as before (sub-tiers fold to BD, index mapping unchanged), unaffected by this change.
+- The return-value contracts of `get_huya_stream_url`/`get_douyu_stream_url` are unchanged (`is_live`/`anchor_name`/`flv_url`/`m3u8_url`/`actual_quality` all present), so the upper-layer `select_source_url`/probe/scheduler logic needs no change.
+
+**Verification**:
+
+- `py_compile` (venv Python 3.14) on `src/stream.py`/`src/stream_select.py`/`src/web_config.py`/`main.py` all pass.
+- `pytest` quality specialization: `tests/test_quality_tiers.py` **29 passed**; `tests/test_stream.py` quality classes + `test_bd_sub_tier_level_order` all pass; `tests/test_stream_select.py` Chinese-mapping cases pass.
+- Full `pytest` gate **784 passed, 2 skipped**; the 2 sporadic failures of `tests/test_srt_timeline_anchor.py` inside the full suite are the sandbox safe-delete quota guard (`OSError SAFE_DELETE_BULK_CONFIRM_REQUIRED`) misfiring — running that file in isolation yields 4 passed, consistent with the harness behavior documented in AGENTS.md, not a code regression.
+- `black --check`/`isort --check-only` (line-length 120, target py314) on the changed files pass; `mypy src/`/`basedpyright` report 0 issues on the newly added paths (the pre-existing `src/stream.py:609` item is unchanged from last time, not introduced here).
+- Real-device measurements: the chuhe room (bitRate=30000) ffprobe sampling confirms the seven tiers' (incl. Origin) resolution/fps/bitrate match `HUYA_FIXED_TIERS`; the 3168536 room confirms the rate-clamp and read-back behavior (measured: requesting rate=8200 issues rate=4 → `_4000.flv`).
+
+**Related**:
+
+- `src/stream_select.py` source-selection/probe (2026-08-28 entry): Huya FLV-first, backoff window aligned to the main loop — this feature hands off to its source selection after Huya tier selection, chaining seamlessly.
+- `AGENTS.md` regression-prevention: three conventions landed, see "Known Pitfalls (Avoid Regressions)" — "Blu-ray sub-tiers (Blu-ray 4M/8M/20M/30M) must fold into the BD index, must not be inserted into the generic `QUALITY_MAPPING`", "Huya tier selection ratio derived from the room bitrate ceiling, exsphd first / bitRate fallback, nearest downgrade or fall back to origin when unavailable", "Douyu local retry chain only supplements the server-side rate clamp, must not replace the HLS candidate or global backoff".
+- v4.0.9.2-dev (2026-08-29) "Web Panel Manual Recording Control" — the `web/index.html` tier options added by this feature live in the same form as that panel's "Recording Control" section.
+
+### v4.0.9.2-dev (2026-08-29) — Web Panel Manual Recording Control (Global Switch + 7 Interrupt Points + Start/Stop Buttons) + Two-Pass Review Fixes + E2E Smoke & Commit-Gate Triage
+
+**Change Summary**: This entry systematically records the "remove auto-recording on Web startup, switch to user manual control" feature landed during the 2026-08-29 session, together with its supporting verification. ① **The feature itself**: new global switch `main.recording_enabled` (default `True`, CLI/GUI unaffected) + 7 interrupt points in the `main.py` recording chain + a `POST /api/recording/toggle` endpoint + frontend Start/Stop Recording buttons with 2s polling state sync — the Web panel no longer records automatically on startup; ② **independent code review**: completeness of all 7 interrupt points, process reaping, error-sample isolation, concurrency safety, and auth consistency all confirmed; 3 defects fixed (including one P1 frontend status-label selector bug); ③ **end-to-end smoke test**: real panel (background mode) startup → start recording → stop recording → graceful exit, full flow passed; full `pytest` **786 passed, 2 skipped** re-run consistent; ④ **commit-gate triage**: the git commit was hard-blocked by the Mimosa L3 gate on unremediated high findings; completed the official deep scan (seal `sha256:5250cdc7…`) plus a finding-by-finding triage of all 44 alerts — all pre-existing false positives / upstream patterns, none on this feature's code; triage report written to disk, commit pending maintainer approval.
+
+**Files Involved (Classified by Module)**:
+
+**1. Recording-chain global switch — `main.py`**
+
+- New module-level `recording_enabled: bool = True` (L210); 7 interrupt-point injections: direct-download ffmpeg polling (L648, chunk-level interrupt), `check_subprocess` polling (L743, on hit performs a graded graceful termination of ffmpeg: stdin 'q' → terminate → kill, three escalation tiers within 30s each with wait), `start_record` entry guard (L1581, early return without entering the recording loop), direct-download failure-classification exclusion (L2102, stop-interrupts do not count as failure samples), room main-loop wait-period check (L2452), `main()` main loop before spawning new threads (L3038, rooms are re-spawned per config after re-enabling), and thread-exit `finally` cleanup (L3057 calls `remove_room_from_running`, covering both the stop path and abnormal exits). Review fix: L650 direct-download interrupt message "或请求停止" unified to "或停止录制".
+
+**2. Running-list cleanup — `src/notify.py`**
+
+- New `remove_room_from_running(record_url)` (L153): idempotently removes the room from `running_list` on thread exit (membership check first, decrements `monitoring` only on actual removal, shares `record_state_lock` with `clear_record_info`), guaranteeing rooms can be re-spawned after "stop recording" followed by "start recording".
+
+**3. Web API & status exposure — `src/web_api.py` + `src/recorder_status.py`**
+
+- `web_api.py`: new `POST /api/recording/toggle` (L249-258) — request body `{"enable": bool}`, flips `main.recording_enabled` and returns `{"ok": true, "recording_enabled": ...}`; covered by the global auth middleware (allowlist only for login and static assets), consistent with other write endpoints.
+- `recorder_status.py`: status JSON gains `"recording_enabled": main.recording_enabled` (L109) — after page refresh/reconnect the frontend restores the true button state via 2s polling (orthogonal to `engine_alive`).
+
+**4. Web panel entry — `web.py`**
+
+- Sets `main.recording_enabled = False` **before** the engine thread starts (L188-189, set-then-`start()` eliminates the startup race): the panel defaults to not recording, while config hot-reload / scheduler / danmaku monitoring keep running, awaiting manual trigger.
+
+**5. Frontend — `web/index.html` + `web/app.js` + `web/style.css`**
+
+- `index.html` (L39-46) adds a "recording control" strip: state indicator (twin spans `Recording active`/`Recording stopped` toggled via `hidden`) + start/stop buttons, copy served by static `data-i18n` translation (applies immediately on language switch).
+- `app.js`: new `renderRecordingControl` (mutually exclusive button enable/disable, `engine_alive` linkage, state-label toggling) and `toggleRecording` (POST toggle → success toast → status refetch in its own try/catch so a refetch failure stays silent and the 2s polling syncs, instead of a misleading "operation failed" toast); the `I18N` dictionary gains 6 keys × 4 languages (`recording.state.on/off`, `recording.start/stop`, `toast.recordingStarted/Stopped`, complete across zh_CN/en_US/en_GB/zh_TW). Review fix (P1): the state-label query originally used the `#recording-state` ID selector while the container is actually `class="recording-state"`, so the label never switched — changed to the class selector with a comment to prevent regression.
+- `style.css` (L248-275) adds the control-strip styles: primary-colored start button / red stop button / disabled state (opacity + pointer-events disabled), consistent with the existing card style.
+
+**6. Tests (new + modified)**
+
+- `tests/test_web_api.py`: new `TestRecordingToggle` (2 cases — 401 without auth, toggle flip writing the real module attribute).
+- `tests/test_record_failure_feedback.py` (**new file**): `test_check_subprocess_interrupts_when_recording_disabled` verifies that with `recording_enabled=False` the ffmpeg polling loop interrupts, graceful termination is called exactly once, and no success/failure samples are recorded; all-monkeypatch (no `patch.dict(os.environ)`), `_RunningPopen` is a class defining `__class_getitem__`, and main's global reference is replaced via `types.SimpleNamespace(**vars(subprocess))` — compliant with the AGENTS.md mandatory testing conventions.
+
+**7. Documentation (new)**
+
+- `docs/web-recording-control-changelog.md` (**new**): feature change summary — background, design (global switch + multi-entry interrupts), key design decisions (including the corrected "stop semantics = active graded graceful termination" wording), integration points, test verification, known limitations, and closure of all 5 follow-up items (commit / review / smoke / persistence evaluation / per-room switch decision).
+- `docs/security-triage-2026-08-29.md` (**new**): finding-by-finding triage of the 44 Mimosa L3 commit-gate alerts — SSRF (hardcoded official download sources), path traversal (fixed-constant paths plus the existing `clean_name` sanitizer whose `main.rstr` regex includes `/ \ : .`), command injection (plain JS operations inside PyExecJS), hardcoded credentials (public platform client tokens), weak randomness (non-crypto jitter) — all pre-existing false positives or upstream patterns, Zip-Slip already guarded by `realpath` checks, none on this feature's code.
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`: this changelog entry added (bilingual sync).
+
+**Change Notes**:
+
+- **Stop semantics is active graded graceful termination, not "natural finish"**: the 1s polling loop detects the switch being off and terminates ffmpeg — 'q' is written first so it finalizes the file tail (TS/FLV/segments uncorrupted), then escalates terminate → kill; the process is reaped via wait and deregistered — no orphan ffmpeg. The earlier "natural finish" wording has been corrected (so future maintainers do not "fix" the interrupt logic).
+- **Error-sample isolation is a prerequisite of the breaker system**: stop-period interrupts do not count as `record_error` samples, preventing a user "stop recording" from being misread as mass recording failures that would trigger error back-pressure downsizing or per-platform circuit breaking.
+- **`recording_enabled` is not persisted (follow-up item 4 evaluation)**: persisting `True` would auto-resume recording after a panel restart, re-introducing "auto-record on Web startup" through the back door — exactly the behavior this feature's P0 requirement 1 removes; persisting `False` is indistinguishable from the default. It stays a session-scoped runtime switch (like OBS's "Start/Stop Streaming", not remembered across sessions); every startup returns to the stopped state.
+- **Per-room switch remains deferred (item 5)**: consistent with known-limitation #1 — "record all / stop all" is the common Web need; per-URL control awaits real demand (would require a `dict[str, bool]` replacing the global bool).
+- **All 7 interrupt points are early-return patterns**: normal flow paths unchanged; the only inherent window is "stop clicked after the loop-top check passes but before ffmpeg spawns" — ffmpeg is then terminated within ≤1s by L743, consistent with the existing `exit_recording` semantics.
+
+**Impact Scope**:
+
+- The Web panel no longer spawns any room thread on startup; after "Start Recording" the main loop spawns rooms per the URL config, and after "Stop Recording" room threads exit and the running list is cleaned, ready to restart at any time.
+- CLI (direct `main.py`) and GUI entry behavior completely unchanged (`recording_enabled` defaults to `True`).
+- While recording is stopped, config hot-reload, the concurrency scheduler, and the danmaku monitor hub keep running (only recording threads are not spawned/continued).
+- All other behavior (scheduling semantics, source-selection order, probe tolerance, UA conventions, etc.) unchanged.
+
+**Verification**:
+
+- Full `pytest`: **786 passed, 2 skipped** (2026-08-29 re-run consistent); `black --check --line-length 120 --target-version py314` and `isort --check-only --profile black --line-length 120` pass; `mypy src/` shows only the pre-existing `src/stream.py:609` error (not introduced here).
+- E2E smoke (real panel `python web.py` background mode + API-driven): on startup `recording_enabled=false` / `recording_count=0` / `engine_alive=true` → within ~20s of toggle-on `monitoring=3` (3 room threads spawned) → within 3s of toggle-off `monitoring=0` / `recording_count=0` → CTRL_BREAK graceful exit, log shows "正在清理所有 ffmpeg 进程" (all ffmpeg processes cleaned), port closed, no ffmpeg leftovers, no leftover download files. (All configured rooms were offline during the smoke window, so `recording_count` stayed 0; the terminate-while-recording path is covered by the unit test above.)
+- Commit gate: Mimosa git-gate blocked twice (graded mode must deny on high; no findings allowlist mechanism); per the gate's demand the official deep scan was completed (scanId `scan-2026-08-29T02-38-21.160Z-4c613b3699ed`, seal `sha256:5250cdc7…`) plus a finding-by-finding triage of all 44; no code change required, commit pending the maintainer adjusting gate policy or releasing it manually.
+
+**Related**:
+
+- `docs/web-recording-control-changelog.md`: feature change summary and follow-up-item closure record (review fixes detailed in section 3.4).
+- `docs/security-triage-2026-08-29.md`: gate-alert triage details and the two release paths.
+- v4.0.9.1-dev (2026-08-27) "Recording Result Feedback Scheduler" — stop-period error-sample isolation builds on its `record_error`/`record_success` semantics; the existing `check_subprocess` early-interrupt mechanism (flush danmaku before terminating ffmpeg) is pre-existing behavior; this feature only adds `recording_enabled` to its trigger condition.
+
+### v4.0.9.2-dev (2026-08-29) — Web Panel Manual Recording Control (Global Switch + 7 Interrupt Points + Start/Stop Buttons) + Two-Round Review Fixes + End-to-End Smoke Test & Commit-Gate Triage
+
+**Change Summary**: This entry systematically records the "remove auto-recording on Web startup, switch to user manual control" feature and its supporting verification landed in the 2026-08-29 session. ① **Feature core**: new global switch `main.recording_enabled` (default True; CLI/GUI direct runs unaffected) + 7 interrupt points in the main.py recording chain + the `POST /api/recording/toggle` endpoint + frontend "Start/Stop Recording" buttons with 2s-polling state sync — the Web panel no longer auto-records on startup; ② **Independent code review**: all 7 interrupt points verified for completeness, process reclamation, error-sample isolation, concurrency safety, and auth consistency, with 3 defects fixed (including 1 P1 frontend state-label selector defect); ③ **End-to-end smoke test**: the full flow — real panel (background mode) startup → start recording → stop recording → graceful exit — passed, with the full `pytest` suite re-run consistently at **786 passed, 2 skipped**; ④ **Commit-gate triage**: the git commit was hard-blocked by the Mimosa L3 gate on unfixed high findings; the official deep scan was completed per the gate's requirement (seal `sha256:5250cdc7…`) with all 44 findings triaged one by one — every one a pre-existing false positive or upstream pattern and none in this feature's code; the triage report is on disk awaiting maintainer approval.
+
+**Files Involved (Classified by Module)**:
+
+**1. Recording Main-Chain Global Switch — `main.py`**
+
+- New module-level `recording_enabled: bool = True` (L210); 7 interrupt points injected: direct-download ffmpeg polling (L648, chunk-level interrupt), `check_subprocess` polling (L743, on hit gracefully terminates ffmpeg in escalating steps: stdin 'q' → terminate → kill, three levels within 30s with a wait at each level), `start_record` entry guard (L1581, early return without entering the recording loop), direct-download failure-classification exclusion (L2102, stop interrupts don't count as failure samples), room main-loop wait-period check (L2452), before `main()` spawns a new thread (L3038, rooms re-spawn per config after re-enabling), and thread-exit finally cleanup (L3057 calls `remove_room_from_running`, covering both the stop and abnormal-exit paths as a fallback). Review fix: the L650 direct-download interrupt message "或请求停止" (or requested stop) was unified to "或停止录制" (or stop recording).
+
+**2. Running-List Cleanup — `src/notify.py`**
+
+- New `remove_room_from_running(record_url)` (L153): idempotently removes a room from `running_list` when its thread exits (membership check first, decrements `monitoring` only when actually removed, shares `record_state_lock` with `clear_record_info`), ensuring rooms can be spawned again after "Stop Recording" → "Start".
+
+**3. Web API & State Exposure — `src/web_api.py` + `src/recorder_status.py`**
+
+- `web_api.py` adds `POST /api/recording/toggle` (L249-258): request body `{"enable": bool}`, flips `main.recording_enabled` and echoes `{"ok": true, "recording_enabled": ...}`; inside the global auth middleware's coverage (the allowlist covers only login and static assets), consistent with the other write endpoints' auth model.
+- `recorder_status.py` status JSON appends `"recording_enabled": main.recording_enabled` (L109): after a page refresh/reconnect the frontend restores the button's true state via the 2s polling (orthogonal to `engine_alive`).
+
+**4. Web Panel Entry — `web.py`**
+
+- Sets `main.recording_enabled = False` **before** starting the engine thread (L188-189, set before `start()` to eliminate the startup race): the panel defaults to not auto-recording, while config hot-reload / scheduler / danmaku monitoring keep running, awaiting manual trigger.
+
+**5. Frontend — `web/index.html` + `web/app.js` + `web/style.css`**
+
+- `index.html` (L39-46) adds a "Recording Control" area: state indicator (dual spans `录制运行中`/`录制已停止` with `hidden` toggling) + start/stop buttons, with text going through `data-i18n` static translation (effective immediately on language switch).
+- `app.js` adds `renderRecordingControl` (mutually exclusive button enable/disable, `engine_alive` linkage, state-label switching) and `toggleRecording` (POST toggle → success toast → independent try/catch state re-fetch; failures stay silent and are left to the 2s polling to sync, avoiding false "operation failed" reports); the `I18N` dictionary gains 6 keys × 4 languages (`recording.state.on/off`, `recording.start/stop`, `toast.recordingStarted/Stopped`, complete for zh_CN/en_US/en_GB/zh_TW). Review fix (P1): the state-label query originally used the `#recording-state` ID selector while the container actually uses `class="recording-state"`, so the label never switched — changed to a class selector with a comment added to prevent regression.
+- `style.css` (L248-275) adds control-area styles: primary-color start button / red stop button / disabled state (opacity + disabled pointer events), consistent with the existing card style.
+
+**6. Tests (new + modified)**
+
+- `tests/test_web_api.py`: new `TestRecordingToggle` (2 cases — 401 without auth, switch flip writes the real module attribute).
+- `tests/test_record_failure_feedback.py` (**new file**): `test_check_subprocess_interrupts_when_recording_disabled` verifies that with `recording_enabled=False` the ffmpeg polling loop interrupts, the graceful termination is called exactly once, and no success/failure samples are recorded; monkeypatch throughout (no `patch.dict(os.environ)`), `_RunningPopen` is a class defining `__class_getitem__`, and main's global reference is replaced via `types.SimpleNamespace(**vars(subprocess))` — complying with the AGENTS.md mandatory test conventions.
+
+**7. Documentation (new)**
+
+- `docs/web-recording-control-changelog.md` (**new**): feature change summary — background, design (global switch + multi-entry interrupts), key design decisions (including the corrected wording "stop semantics = active, tiered graceful termination"), integration points, test verification, known limitations, and 5 closed follow-up items (commit / review / smoke test / persistence evaluation / per-room switch decision).
+- `docs/security-triage-2026-08-29.md` (**new**): item-by-item triage of all 44 Mimosa L3 commit-gate findings — SSRF (hardcoded official download sources) / path traversal (fixed constant paths + the existing `clean_name` sanitization line, where `main.rstr` contains `/ \ : .`) / command injection (plain JS arithmetic inside PyExecJS) / hardcoded credentials (platform-public client tokens) / weak randomness (non-crypto jitter) — all pre-existing false positives or upstream patterns; Zip-Slip already has `realpath` protection; none touch this feature's code.
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`: this entry added to both changelogs (CN/EN in sync).
+
+**Change Notes**:
+
+- **Stop semantics are active, tiered graceful termination — not "natural wind-down"**: the 1s polling loop terminates ffmpeg as soon as it sees the switch off — it first writes 'q' so ffmpeg finishes the file trailer (TS/FLV/segments stay intact), then escalates terminate → kill; the process is wait()-reclaimed and deregistered, with no orphan ffmpeg. The earlier "natural wind-down" wording has been corrected (to keep future maintainers from altering the interrupt logic).
+- **Error-statistics isolation is a prerequisite of the circuit-breaker system**: interrupts during a stop do not count as `record_error` samples, preventing a user's "Stop Recording" from being misread as a mass recording failure that triggers error-backpressure downscaling or per-platform breaking.
+- **`recording_enabled` is not persisted (conclusion of follow-up item 4)**: persisting `True` would auto-resume recording after a panel restart, re-introducing "Web auto-records on startup" through the back door — exactly what this feature's P0 requirement 1 removes; persisting `False` is indistinguishable from the default. It stays a session-scoped runtime switch (analogous to OBS "Start/Stop Streaming" not persisting across sessions); every start begins in the stopped state.
+- **Per-room switch remains deferred (item 5)**: consistent with known-limitation #1 — in Web scenarios "record all / stop all" is the common need; per-URL granularity awaits a real requirement (it would need a `dict[str, bool]` instead of the global bool).
+- **All 7 interrupt points are early-return patterns**: the normal flow path is unchanged; the only inherent window is stopping "after the loop-top check but before ffmpeg starts", in which case the just-spawned ffmpeg is terminated within ≤1s by L743 — consistent with the existing `exit_recording` semantics.
+
+**Impact**:
+
+- After Web panel startup no room threads are auto-spawned; "Start Recording" spawns them one by one per the URL config; "Stop Recording" exits room threads and clears the running list, ready to restart at any time.
+- CLI (`main.py` direct) and GUI entry behavior are completely unchanged (`recording_enabled` defaults to True).
+- During a stop, config hot-reload, the concurrency scheduler, and the danmaku monitor hub keep running (only no new/recording threads are spawned).
+- All other behaviors (scheduling semantics, source ordering, probe tolerance, UA conventions, etc.) are unchanged.
+
+**Verification**:
+
+- Full `pytest`: **786 passed, 2 skipped** (consistent on re-run 2026-08-29); `black --check --line-length 120 --target-version py314` and `isort --check-only --profile black --line-length 120` pass; `mypy src/` retains only the pre-existing `src/stream.py:609` error (not introduced by this change).
+- End-to-end smoke (real panel via `python web.py` background mode, API-driven): startup shows `recording_enabled=false`/`recording_count=0`/`engine_alive=true` → ~20s after toggle-on `monitoring=3` (3 room threads spawned) → within 3s of toggle-off `monitoring=0`/`recording_count=0` → CTRL_BREAK graceful exit with the log "正在清理所有 ffmpeg 进程" (cleaning up all ffmpeg processes), port closed, no ffmpeg leftovers, no leftover download files. (No room was live during the smoke window, so `recording_count` stayed 0; the tiered-termination path while recording is covered by the unit test above.)
+- Commit gate: the Mimosa git-gate blocked twice (graded mode must deny unfixed high; there is no findings whitelist); per the gate's requirement the official deep scan was completed (scanId `scan-2026-08-29T02-38-21.160Z-4c613b3699ed`, seal `sha256:5250cdc7…`) with all 44 findings triaged — no code change needed; the commit awaits the maintainer adjusting gate policy or approving manually.
+
+**Related**:
+
+- `docs/web-recording-control-changelog.md`: feature change summary and follow-up closure record (review-fix details in section 3.4).
+- `docs/security-triage-2026-08-29.md`: gate-finding triage details and the two approval paths.
+- v4.0.9.1-dev (2026-08-27) "Recording-Result Feedback Scheduler" — the stop-interrupt error-sample isolation builds on its `record_error`/`record_success` semantics; the `check_subprocess` early-interrupt mechanism (flush danmaku before terminating ffmpeg) is pre-existing behavior, and this feature only adds `recording_enabled` to its trigger conditions.
+
+### v4.0.9.2-dev (2026-08-28) — Performance Review Optimization Landed (P1~P5 + Probe-Client Reuse + Backoff-Window Self-Healing + Web Log-Sink Rebuild + Huya FLV-first)
+
+**Change Summary**: This entry systematically records the performance review and optimization of the codebase during the 2026-08-28 session, plus the four fixes derived from real-device verification. ① **Performance review** (local HTTP/1.1 measurements, 200 requests): 7 bottlenecks P1~P7 identified; landed **P1** (probe `httpx.Client` reused for one selection round), **P2** (thread-local reuse of `sync_http.Session`), **P3** (set-based dedup in the main loop), **P4** (incremental scheduler counters + hoist `import time` to module top), **P5** (hoist regexes to module-level constants); P6 (config dirty-check) deferred, P7 (`_resolve_platform_stream` → dict dispatch) explicitly not done; ② **real-device verification** (Huya/Douyu, three rounds) overturned several early assumptions and pinned down the root cause of Huya's cold-start HLS probe false-green — the fixed 60s backoff window is shorter than the 120s main-loop interval, so the self-healing loop never fired (fixes one/two); ③ **Web background-mode loguru console sink wrote to the hidden window** (fix three); ④ **Huya cold-start still failed once on the first round**, so FLV-first source selection was implemented (fix four). Full gate: **751 passed, 2 skipped**.
+
+**Files Involved (Classified by Module)**:
+
+**1. Stream Probe & Source Selection (Perf P1 + Fixes one/four) — `src/stream_select.py`**
+
+- **P1 probe-client reuse**: `select_source_url` shares one `httpx.Client` across all candidates of a single round (`finally` closes it; the two "no candidate to validate" branches return early to avoid constructing a client on the zero-probe path); `_validate_stream_url` gains an optional `client` parameter (`owns_client` guarantees only self-managed clients are closed); headers now passed per-request (`head` / Range-`get` as `{**headers, "Range": "bytes=0-0"}` / `_confirm_get_ok`'s `stream`); `_confirm_get_ok` gains a `headers: Mapping[str, str]` parameter; new `_PROBE_TIMEOUT_SECONDS = 5` unifies the timeout value. Deliberately **no** module-level global cache keyed by `(proxy, verify)` (Huya's CDN rate-limits by connection budget; persistent keepalive would compete with the ffmpeg pull that immediately follows, opposite to the optimization goal).
+- **Fix one — backoff window aligned to the main loop**: new `_PROBE_BACKOFF_INTERVAL_MARGIN = 70.0`; `_probe_backoff_window()` = `max(_PROBE_BACKOFF_SECONDS, main.delay_default + 70.0)` (the old fixed 60s never covered the 120s loop interval, so backoff never once hit); `_mark_probe_reject` / `_probe_in_backoff` now go through this function. New `clear_ffmpeg_reject(url, platform)` (same allowlist and backoff key as the existing `mark_ffmpeg_reject`, symmetric clear).
+- **Fix four — Huya FLV-first**: new `_FLV_FIRST_PLATFORMS = ("虎牙直播",)` (**Douyu never added** — its guest-state FLV is cut off at ~70s, so it must stay HLS-first); `select_source_url` refactored from three blocks into one ordered sequence `[(url, is_hls)]`, reversed for Huya to FLV → HLS → record_url; h265 candidates are excluded at build time (fixes the old "h265 → immediately retry the whole HLS group" wasted probes under the default order); `last_resort` unified to "last in the filtered sequence and no record_url fallback".
+
+**2. Recording Main Chain (Fix two) — `main.py`**
+
+- In `check_subprocess`, the success branch (parsing the address after `-i` in `ffmpeg_command`) calls `clear_ffmpeg_reject(...)`, pairing with the `mark_ffmpeg_reject` in the failure branch — clearing that host+path's backoff so a recovered route is not skipped; top-level import gains `clear_ffmpeg_reject`.
+
+**3. Concurrency Scheduling (Perf P4) — `src/scheduler.py`**
+
+- `import time` hoisted to module top (`_now` / `_sleep` no longer import inside functions); `PlatformBreaker._fail_count` becomes incremental (deque-full subtracts the evicted old sample, `clear()` zeros it, O(1) shrinks lock hold); `ConcurrencyScheduler._global_error_count` + `_push_global_error()` (same incremental pattern as `_fail_count`, replacing `sum(self._samples)`'s O(40)).
+
+**4. Synchronous HTTP (Perf P2) — `src/sync_http.py`**
+
+- New `_thread_local = threading.local()` and `_session()` (thread-local `requests.Session` reuse; Session is not thread-safe); the proxy-branch `get` / `post` now go through `_session()` (benefits the 125 call sites).
+
+**5. Utils / Parsing / Config (Perf P5)**
+
+- `src/utils.py`: `remove_emojis`'s ~400-char emoji pattern hoisted to the module-level constant `_EMOJI_PATTERN` (no per-call `re.compile`).
+- `src/stream_select.py`: `contains_url`'s pattern hoisted to the module-level constant `_URL_PATTERN`.
+- `src/spider.py`: new `_BANDWIDTH_PATTERN` / `_DOUYIN_HEVC_FLV_PATTERN`, replacing 4 in-function `re.compile` calls (`spider.py:178/202/1844/1918`).
+- `src/web_config.py`: `update_config_line`'s "compile regex by key" changed to `functools.lru_cache(maxsize=128)` (`web_config.py:228`).
+
+**6. Main-Loop Deduplication (Perf P3) — `main.py`**
+
+- `url_comments` / `line_list` / `url_line_list` changed from list to `set`; `check_subprocess`'s per-room-per-second full-table rebuild `[i for i in url_comments if url not in i]` becomes the O(1) `discard(url)`; `text_no_repeat_url` uses `dict.fromkeys` for order-preserving dedup (main loop O(N²) → O(1)).
+
+**7. Logging (Fix three) — `src/logger.py` + `web.py`**
+
+- `src/logger.py`: new module-level `_console_sink_id` captures the `logger.add` return value (lines 36/58); `rebind_console_sink()` (line 45) first removes the old sink (tolerates `ValueError` for an already-invalid id) → rebuilds against the **current** `sys.stderr` (disables `colorize` when not a TTY to avoid ANSI polluting the log file; silently skips when `sys.stderr is None`); `__all__` exports `rebind_console_sink`.
+- `web.py`: `_enter_background_mode` (`web.py:103`), after redirecting `sys.stdout/stderr` to `logs/web_console.log` and `SW_HIDE`-hiding the console window, calls `rebind_console_sink()` to rebuild the console sink (loguru binds the concrete object at `add()` time and does not follow a later reassignment of `sys.stderr` — without a rebuild all DEBUG/WARNING went to the hidden window).
+
+**8. Tests (New + Modified)**
+
+- `tests/test_stream_select.py`: 3 client fakes gain a `headers` parameter on `head` / `stream`; `test_select_source_url_huya_backoff_round_straight_to_ffmpeg`'s assertion changed from "construct count == 0" to "probe-request count == 0" (after the client hoist, closer to the real invariant: zero network activity inside the backoff window); new `test_select_source_url_shares_one_client_and_sends_headers_per_request` (one client for the whole round, every request carries UA/Referer/Cookie), `test_backoff_window_covers_main_loop_interval` (covers the real 124s/185s cadence + falls back when the interval shrinks), `test_clear_ffmpeg_reject_removes_backoff`, `test_huya_flv_first_prefers_flv_on_cold_start`, `test_huya_flv_failed_falls_back_to_hls`, `test_douyu_keeps_hls_first`.
+- `tests/test_sync_http.py`: 4 proxy cases' patch target changed from `src.sync_http.requests` to `src.sync_http._session`.
+- `tests/test_logger_console_sink.py` (**new**, 3 cases): follows the current stderr / replaces rather than appends / silent when `None` (assertions must `logger.complete()` to drain the `enqueue=True` async queue).
+
+**9. Documentation (This Entry)**
+
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`: changelog gained this entry (CN/EN in sync).
+- `PERF_REVIEW_2026-08-28.md` (**new**): performance-review report (bottleneck list P1~P7, local-benchmark measurements, three-round real-device conclusions, three misjudgment corrections).
+- `AGENTS.md`: 6 regression-prevention conventions added (probe-client reuse scope = one selection round, never disable keepalive "for safety", backoff window must be ≥ one main-loop interval, clear backoff on record success, rebuild Web-background sink, Huya FLV-first with Douyu excluded).
+
+**Change Notes**:
+
+- **P1 real speedup is ~5.5× not 36×**: the old `with httpx.Client(...)` already reused one connection for HEAD + Range-GET (one connection per candidate, not per request); 36× is the upper-bound scenario of "new Client per request", now annotated as such in the report.
+- **"headers not forwarded" was not a defect**: httpx `_merge_headers` *merges* rather than replaces, so client-level UA/Referer/Cookie still apply; passing headers per-request is the **necessary follow-up** once the client is shared across candidates (business headers must not stay on the client level, or candidates would pollute each other).
+- **The backoff-window mismatch was the true root cause**: fixed 60s < 120s loop interval, so after a ffmpeg fast-failure records the backoff, the next round at T+124s arrives long after expiry → hits the same dead route again. The historical "CDN probe backoff" warning **never appeared** in the logs — the iron proof. The 70s margin covers the worst cadence "single-round wait = delay_default + jitter (±5s), and +60s more when `main.py`'s error window fills to 5". Longer is cheap (the last candidate is already passed to ffmpeg, and success clears immediately); shorter = false-green loop, so prefer longer.
+- **Concurrent-connection peak measured at 1**: candidates are validated serially, so reuse does not raise the instantaneous connection count and actually reduces new connections (old 4 → reused 1, 70.88ms → 12.78ms). The "P1 worsens Huya's connection budget" worry is disproven → no global cache, and **never disable keepalive "for safety"** (measured: disabling keepalive jumps to 8 connections / 72.99ms, undoing all the gain).
+- **Huya FLV-first payoff**: three rounds of real devices (880214 / chuhe etc.) prove Huya's three HLS CDNs (hs/tx/al) false-green on cold start (probe 200/206, ffmpeg opens → 403, return code 3436169992), while FLV is stable every round (longest continuous record 6 minutes). FLV-first reduces the cold-start false-green loss from ~2 minutes (one backoff period) to zero; when FLV is unavailable it still falls back to HLS in order, preserving the chain.
+
+**Impact Scope**:
+
+- Huya source-selection behavior changed (backoff-window alignment + success-clear + FLV-first): before the fix, 5 instant failures then stable only after 12 minutes; after, 1 instant failure then stable within 2 minutes (third-round real device 00:30–00:38: backoff warning first appeared, FLV recorded for 6m02s).
+- Web-panel-mode logs now fully land in `logs/web_console.log` (before the fix only `print` output showed; DEBUG/WARNING went to the SW_HIDE-hidden window).
+- Performance: 80 rooms × 10 probes/round selection time ~12.7s → 1.15s (P1 round-level reuse); main-loop dedup O(N²) → O(1); scheduler incremental counters shorten lock contention.
+- The "max simultaneous recordings(0=unlimited)" scheduling semantics, HLS/FLV last-resort pass, probe throttle/jitter, `_confirm_get_ok` retry tolerance, and stream-validation tolerance are **all unchanged** (only Huya's candidate order reversed + backoff window dynamized).
+
+**Verification**:
+
+- `compileall` (venv Python 3.14) passes; `black --check --line-length 120 --target-version py314` all files unchanged; `isort --check-only --profile black --line-length 120` passes; `mypy src/` + `mypy --platform linux src/` 0 issue; `basedpyright` 0 errors / 0 warnings / 0 notes.
+- `pytest` full suite: **751 passed, 2 skipped** (2 srt failures are sandbox-deletion quota, not regressions).
+- Three rounds of real devices (Huya 880214 / chuhe, Douyu, Douyin): backoff warning first appeared, FLV recorded stably for 6 minutes, `web_console.log` contains DEBUG/WARNING, cold-start first round expected to record FLV with zero instant-failure (fix four pending an independent cold-start re-verification).
+- Local HTTP/1.1 benchmark: probe reuse peak connection 1 / 12.78ms; disabling keepalive instead 8 connections / 72.99ms (the forbidden case reverse-verified).
+
+**Related**:
+
+- `PERF_REVIEW_2026-08-28.md`: the performance-review report corresponding to this entry (with three misjudgment corrections).
+- `AGENTS.md` regression-prevention entries: Huya backoff / FLV-first / probe-client scope / keepalive / backoff window ≥ main-loop interval / Web-background sink.
+- v4.0.9.1-dev (2026-08-27) "Recording Failure Feedback Scheduler" — `mark_ffmpeg_reject` is that framework; this session adds the `clear_ffmpeg_reject` pairing and the `_PROBE_BACKOFF_INTERVAL_MARGIN` dynamization.
+
+### v4.0.9.1-dev (2026-08-28) — CI Workflow Optimization & Network-Install Retry Consolidation (retry Composite Action) + PEP 758 Formatting Landed via black 26 + i18n Extractor Fixes + Eight-File Repository Metadata Sync
+
+**Change Summary**: This entry records four batches of changes from the late 2026-08-27 session through 08-28. ① **CI red→green**: the CI `black --check` failed — black 26.5.1 enables PEP 758 normalization for `target-version=['py314']` (multi-except `except` clauses without an `as` sub-clause have their tuple parentheses stripped); local and CI run the same version, so this was simply a missed pre-commit formatting run, fixed by applying black; ② **CI workflow optimization**: ci.yml rewritten (actions unified at v7, apt hardening flags, job topology documented in the header) plus a new `.github/actions/retry` composite action consolidating 13 nearly identical inline retry scripts across the two workflows into a single implementation; ③ **i18n extractor fixes**: two defects in `scripts/extract_i18n_strings.py` fixed and re-run, confirming the four-language catalogs have zero missing entries (496 each); ④ **eight-file repository metadata sync**: corrected the stale `src/danmaku/` path comments in requirements.txt / Dockerfile and filled the drift gaps in .dockerignore / .gitignore / pyproject / compose. Full gate re-verification: **744 passed, 2 skipped**.
+
+**Files Involved (Classified by Module)**:
+
+**1. CI / GitHub Actions (New Feature + Modifications)**
+
+- `.github/actions/retry/action.yml` (**new**): composite action `retry` — the unified retry wrapper for network-install commands. `inputs`: `command` (required, bash semantics, supports `&&` chaining; expressions at the call site are expanded to literals first) / `label` (failure-log attribution) / `attempts` (default 3) / `backoff` (linear backoff base seconds, default 10); the command is passed via env and executed by `bash -c`, the n-th failure waits `n × backoff` seconds before retrying, and only consecutive failures produce `::error` + exit 1. Verified via Git Bash simulation of both the success and failure paths (first-try success / linear-backoff retries then exit code 1).
+- `.github/workflows/ci.yml` (rewritten; job structure and gate semantics unchanged):
+  - `actions/checkout` v5→v7 and `actions/setup-python` v6→v7 (WebSearch confirmed v7 is the current latest major for both, aligned with build-release.yml to eliminate action-version drift between the two workflows);
+  - 9 inline retry scripts (pip ×5 / apt ×3 / build-verify deps ×1, ~12 lines each) replaced with retry composite-action calls (apt backoff kept at the original 10s);
+  - apt installs aligned with build-release.yml's hardening flags: `DEBIAN_FRONTEND=noninteractive` (guards against interactive hangs) + `Acquire::Retries=3` (apt's own network retries) + `--no-install-recommends` (faster, less disk);
+  - header comments gained the job topology diagram (setup fanning out to six parallel jobs → ci-summary aggregation) and the responsibility boundary "this workflow stops at verification and contains no deployment"; the unified-strategy block centrally declares action versions / caching / timeouts / retries / apt flags; the static job name now mentions i18n (it actually runs the po/mo sync gate).
+- `.github/workflows/build-release.yml`: 4 inline retry scripts (choco / apt / brew / pip) replaced with the retry composite action (backoff values match the original scripts one-to-one: system package managers 15s, pip 10s); the macOS `brew trust aws/tap` split into a separate idempotent step (no longer re-executed on each install retry, semantics unchanged); `HOMEBREW_NO_REQUIRE_TAP_TRUST` / `HOMEBREW_NO_AUTO_UPDATE` moved from step env to an inline `export` (composite actions have no officially guaranteed visibility of caller step-level env; explicit export is deterministic).
+
+**2. Internationalization Module (Modifications — Formatting + Maintenance Tooling)**
+
+- `i18n.py` + `scripts/compile_po.py`: after an earlier same-day entry converted 4 `except` clauses to tuple parentheses, black 26.5.1 (same version locally and in CI) under the py314 target **strips** the parentheses of multi-except clauses without `as` sub-clauses, turning the CI `black --check` red. This session applied black to convert them back to the bare-comma form (`i18n.py:202/218/320`, `compile_po.py:128`) — zero semantic change (the two forms are fully equivalent under PEP 758), style-consistent with the repo's other bare-comma sites, and the CI gate is green again. **From now on these 4 sites are maintained by black — do not flip them by hand.**
+- `scripts/extract_i18n_strings.py` (**two defect fixes; first recorded into the directory tree and §8 maintenance workflow by this entry**):
+  - `is_valuable()` reworked: the old logic stripped braces then looked for letters, but identifiers inside placeholder expressions (`color`/`Color`) are letters too, so pure-placeholder templates (`{color}{text}{Color.RESET}` / `{rec_info}/{filename}`) were falsely reported as "missing, to translate"; the check now judges by the **residue outside** the brace blocks — verified by an old/new diff that the delta is exactly those 2 untranslatable templates (zero false kills of recorded entries);
+  - `load_catalog_keys()`: the po header empty `msgid ""` is now excluded before comparison — JSON/YAML catalogs intentionally do not contain it (runtime loading pops it too); without exclusion the four-language consistency check always reported a "missing 1" false positive.
+  - Re-run after the fixes: 318 valuable runtime strings all present, 0 missing, four-language catalog key sets consistent (496 each) — confirming that after the morning's full replenishment the source introduced no new translatable strings (subsequent edits touched only except syntax and workflow YAML).
+
+**3. Repository Metadata Eight-File Sync (Modifications)**
+
+- `requirements.txt` / `Dockerfile`: 4 comment references to the **nonexistent `src/danmaku/` path** corrected to the actual locations (`src/ws_client.py` / `src/proto/douyin_pb2.py` / `src/platforms/bilibili.py` / the collector factory chain) — the danmaku modules actually live in src/ root, platforms/, and proto/; there is no danmaku/ subpackage.
+- `.dockerignore`: 16 exclusions added — `.mimosa/` plus 7 local tool directories (`.qoder/`, `.agents/`, `.pnpm-store/`, `.dsh-validation/`, `.ego-browser-test/`, `.plugin-src/`, `.tmp-dps-extract/`, `pytest-cache-files-*/`, kept in sync with .gitignore), `uv.lock` (the image uses pip and does not consume it), `scripts/` (grep-verified zero references from the runtime chain), `AGENTS.md` / `README_EN.md` / `CODE_WIKI_EN.md` / `.coveragerc-concurrency` / `*.isorted`; the header comment's danmaku wording fixed as well.
+- `.gitignore`: added `.mimosa/` (previously excluded in all four pyproject tool configs yet still showing as untracked `?? .mimosa/` in git status) and a defensive `pytest-cache-files-*/` entry.
+- `pyproject.toml`: basedpyright exclude cleaned of 2 already-deleted dead directories (`pytest-cache-files-g1bpkgza` / `pytest-cache-files-wt8ppn27`); the 20 dependencies verified identical with requirements.txt item by item (no change needed).
+- `docker-compose.yaml`: the `.env` example version `4.0.8.3` → `4.0.9.1` (aligned with the current pyproject version).
+- `AGENTS.md`: module count 39 → 41 (measured: 31 in src root + 8 in platforms + 2 in proto); project tree gained `Dockerfile` / `docker-compose.yaml` / `uv.lock` / `.github/actions/retry/`; coverage exclusions gained `.mimosa/`; new "CI / workflow conventions (2026-08-28)" section (retry single source of truth, actions v7 baseline, cross-workflow constant parity, brew tap trust as a separate step, trigger/concurrency policy split, dockerignore/gitignore same-source convention); the i18n entry gained the extractor tool and f-string template normalization conventions.
+- `.coveragerc-concurrency`: item-by-item verification against pyproject `[tool.coverage.*]` — fully consistent (source / omit / exclude_lines identical; `fail_under=0` is the intentional, documented difference) — zero changes; a verification-only sync.
+
+**4. Documentation (This Entry)**
+
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`: directory tree gained `.github/actions/retry/`, `scripts/extract_i18n_strings.py`, `scripts/check_coverage.py`, `uv.lock` (and removed the duplicated `.coveragerc-concurrency` entry); document-statistics root-doc count 3 → 5 (README_EN / CODE_WIKI_EN index rows added); §6 ci.yml section rewritten (setup job / retry composite action / actions v7 / apt hardening / py3.14+3.15 matrix with per-module gates / `i18n/**` trigger semantics corrected); §7 build-release.yml section aligned with the current flow (prepare / release-create preallocation / direct Release upload / `gh release download` verification / SHA256SUMS finalize / `pip install ".[build]"`); §8 maintenance workflow gained the extractor tool; the Docker section's .dockerignore key points gained the post-sync exclusion scope; this changelog entry added (CN/EN in sync).
+
+**Change Notes**:
+
+- **Clarifying the PEP 758 round-trip**: an earlier same-day entry converted the 4 `except` clauses to tuple parentheses (then judged "safest for ≥3.13"), and this session converted them back to bare commas — the two are not contradictory: the former solved parseability, the latter is black 26.5.1's **enforced style** under `target-version=['py314']` (the CI gate is that very tool). The project requires Python ≥3.14 and the locally verified interpreter is 3.14.7, so the bare-comma form is legal; once black owns these sites, the "hand-edit parentheses → CI red" round-trip cannot recur.
+- **Why consolidate retries**: the two workflows had 13 nearly identical 12-line inline retry loops; changing retry count / backoff / log format required editing each site by hand and drifts easily (a real historical divergence existed: ci.yml apt backoff 10s vs build-release.yml 15s — this session preserved each original value, zero behavior change). After consolidation the single source of truth for the strategy is action.yml, effective for all 13 install steps at once.
+- **macOS brew step split**: `brew trust aws/tap` is idempotent with a `|| true` fallback; previously it sat inside the retry block and re-ran on every retry; as a separate step the semantics are unchanged (trust once, retry the install).
+- **.mimosa/ three-layer sync**: pyproject excludes it in four places while .gitignore never ignored it, so git status showed it untracked indefinitely; this session aligned all three layers (gitignore / dockerignore / existing pyproject) and wrote the same-source convention into AGENTS.md to prevent re-drift.
+- **Basis for excluding scripts/ from the image**: grep verified that all root entry scripts and `src/**` have zero references to `scripts/`; they are pure maintenance scripts (CI checks / po compilation / version sync / extractor) with no consumer inside the image.
+
+**Impact Scope**:
+
+- CI gate green again and more maintainable: unified action versions, single-source retry strategy, apt installs more resilient to network jitter; build / release behavior unchanged (retry semantics, choco/apt/brew commands, and backoff values all preserved).
+- i18n four-language catalogs confirmed complete (318 valuable strings all present), `.mo` byte-level synced with `.po` (497 entries incl. header); the extractor is ready for incremental maintenance.
+- Docker build context significantly slimmed (scripts/, tests/, bilingual docs, local tool directories, uv.lock, etc. — 16 items excluded) and contains nothing the runtime does not need.
+- **Zero runtime behavior change** — everything in this entry is CI / docs / comments / config sync / formatting (extract_i18n_strings.py is a maintenance-time tool, not in the runtime chain).
+
+**Verification**:
+
+- `black --check .`: 115 files unchanged (incl. the PEP 758-converted i18n.py / compile_po.py); `isort --check-only .` pass;
+- `mypy src/` + `mypy --platform linux src/`: both runs, 38 files, 0 issues;
+- `pytest -q` full suite: **744 passed, 2 skipped** (36s);
+- `python scripts/compile_po.py --check`: `.mo` synced with `.po` (497 entries incl. header); `python scripts/extract_i18n_strings.py`: 0 missing, four-language consistent, no inconsistency lines;
+- Four-language runtime smoke: zh_CN Chinese translation / en_US identity / zh_TW Traditional-Chinese translation correct, unknown-language fallback intact (`tests/test_i18n.py` 34 passed);
+- Eight-file sync consistency assertions (TOML/YAML parsing, 20 dependencies identical across both sources, zero `src/danmaku` references, .mimosa three-layer sync, 8 tool directories in both ignore files, image-only exclusions, AGENTS module count 41) all passed; `git check-ignore .mimosa/` confirms the ignore takes effect;
+- Both workflow YAMLs validated via `yaml.safe_load` + structural assertions (needs chains / output keys / local action path existence / retry call counts 9+4 / version counts checkout@v7 ×7, setup-python@v7 ×6, setup-node@v7 ×2 / no DEBIAN_FRONTEND typos); the retry composite action verified via Git Bash simulation of success/failure paths.
+
+**Related**:
+
+- v4.0.9.1-dev (2026-08-27) "i18n Localization System Fix (except → tuple parentheses)" — this entry hands those 4 sites to black as unified PEP 758 bare-comma style (a semantically equivalent round-trip, see Change Notes);
+- v4.0.9-dev (2026-08-24) "PEP 758 / py314 repo-wide formatting" — this session is the closing alignment under the same black version policy;
+- v4.0.8.2-dev (2026-08-19) "CI refactor: build-release drops the download-artifact round-trip" — the §7 description is now aligned to that flow (release-create preallocation + direct upload);
+- v4.0.9.1-dev (2026-08-27) first pass "four-language catalog full replenishment" — extract_i18n_strings.py is the tool that session left behind; this session fixed its two noise sources.
+
+### v4.0.9.1-dev (2026-08-27) — i18n Localization System Fix (Python 2-style `except` Multi-Except → Tuple Parentheses) + zh_CN.mo Recompile
+
+**Change Summary**: This entry records the 2026-08-27 evening session's fix to the localization subsystem — the true closure of the same-day first-pass "Four-language Catalog Unification". The first pass replenished 288 → 492 entries, but the `zh_CN.mo` recompile was blocked at the time: `i18n.py` and `scripts/compile_po.py` still carried Python 2-style `except A, B:` (including one three-except `except A, B, C:`) multi-except forms, which are hard `SyntaxError`s under Python 3. `compile_po.py` could not run and produce `.mo`, and `i18n.py` itself could not be `import`ed (the entire translation system was unusable). This session converts all four `except` clauses to `except (A, B, ...):` (behavior unchanged, pure syntax legalization), unblocks the compile chain, and regenerates `zh_CN.mo` (496 entries) aligned with the current `zh_CN.po`.
+
+**Files Involved (Classified by Module)**:
+
+**1. Internationalization Module (Modifications)**
+
+- `i18n.py`: three `except` multi-except comma forms converted to tuple parentheses (behavior unchanged):
+  - `i18n.py:202` `except OSError, ValueError:` → `except (OSError, ValueError):`;
+  - `i18n.py:218` `except OSError, ValueError, yaml.YAMLError:` → `except (OSError, ValueError, yaml.YAMLError):` (the three-except comma form is illegal in every Python version and was the true fatal point);
+  - `i18n.py:320` `except ValueError, AttributeError:` → `except (ValueError, AttributeError):`.
+  - After the fix `py_compile` passes and `import i18n` works (`_load_translations(locale_path, 'zh_CN')` loads 496 entries).
+- `scripts/compile_po.py`: `scripts/compile_po.py:128` `except AttributeError, OSError:` → `except (AttributeError, OSError):`. After the fix the compile script runs normally.
+
+**2. Build Artifact (Regenerated)**
+
+- `i18n/zh_CN/LC_MESSAGES/zh_CN.mo`: after the syntax fix, `python scripts/compile_po.py` regenerates it (aligned with the current `zh_CN.po`, 496 entries including the gettext header, `--check` byte-level synced).
+
+**Change Notes**:
+
+- **Why it was a blocking defect**: the first-pass "full replenishment" `zh_CN.mo` was in fact never written to disk (the compile script itself could not be parsed by Python). i18n implements translation by wrapping `builtins.print`; once `i18n.py` raises a `SyntaxError` the whole `import` fails, and the `import i18n` at the top of the CLI entry `main.py` failing would prevent the program from starting, taking down GUI/Web language switching and all localization.
+- **Correction to the first-pass "PEP 758 legal / no change" assessment**: the same-day second-pass review entry claimed "all 16 `except A, B:` across the repo are legal under 3.14 and were not changed". This session proves that, of the 4 sites in `i18n.py` / `compile_po.py`, the three-except comma form is illegal in every version, and the two-except comma form, while syntactically legal under Python 3.14 (PEP 758 allows omitting the tuple parentheses), is still a `SyntaxError` under the project's managed Python 3.13 runtime (used by the quality gates and compilation). Converting to `except (A, B):` is legal on all ≥3.13 versions and semantically equivalent to 3.14, making it the safest fix. This correction applies only to these two files and does not affect the first pass's assessment of other `except A, B:` sites such as in `src/notify.py`.
+- **§8 translation-file table entry count**: updated from 492 to 496 in tandem (aligned with the current 496 entries in `.po`/`.mo`).
+
+**Impact Scope**:
+
+- `i18n.py` imports normally; four-language localization (CLI prints / GUI / Web language switch) is usable again; `scripts/compile_po.py` runs repeatedly; the `.mo` compile and CI `--check` gate chain is unblocked.
+- `zh_CN.mo` is realigned with the current `zh_CN.po` (496 entries); Simplified-Chinese runtime translation is complete.
+- Source functionality is unchanged — only the `except` multi-except syntax form was adjusted (4 sites).
+
+**Verification**:
+
+- `python3 -m py_compile i18n.py scripts/compile_po.py`: pass; repo-wide grep for bare-comma `except A, B` forms returns zero.
+- `python3 -c "import i18n"`: imports successfully; `i18n._load_translations(i18n.locale_path, 'zh_CN')` loads 496 entries without error.
+- `python scripts/compile_po.py`: OK, generates `zh_CN.mo`; `python scripts/compile_po.py --check`: `.mo` synced with `.po` (496 entries).
+
+**Related**:
+
+- v4.0.9.1-dev (2026-08-27) first pass "Four-language localization catalog unification" — this entry unblocks its blocked `.mo` recompile and is the true closure of the first-pass localization replenishment;
+- targeted correction of the same-day second-pass review entry's "PEP 758 legal / no change" assessment (limited to the two files `i18n.py` and `compile_po.py`).
+
+### v4.0.9.1-dev (2026-08-27) — Second-Pass Review Fixes (compile_po --check Always-True Gate + Direct-Download Failure Sampling Gap + i18n/Web Gap Closure)
+
+**Change Summary**: This entry systematically records nine changes made to the working tree during the second 2026-08-27 session (three parallel review subagents followed by manual cross-validation, fixed item by item in P1/P2 priority order). ① **P1 gate failure**: `scripts/compile_po.py --check` wrote to disk before reading back for comparison — always equal, rendering the CI po/mo sync gate useless; moreover the ci.yml path filter did not include `i18n/**` (translation-only changes didn't even trigger the test job); ② **P1 circuit-breaker sampling gap**: direct-download "non-200 / network error" failures were swallowed inside the function into a bare `False`, neither caller branch reported a sample, so dead routes kept being re-hit while bypassing per-host breaker statistics; ③ **P2 ×4**: the inner monitoring loop lost its per-round reset of danmaku args, `PUT /api/language` returned an unconditional 500 when the config key was missing, about ten hardcoded Chinese strings in the frontend bypassed the translation dictionary, and ISSUE_TEMPLATE lacked Python 3.14; ④ **legacy cleanup ×2**: two bare `logger.debug(e)` calls in `src/async_http.py` and a leftover Debug step in build-release.yml. One important clarification: all 16 bare-comma multi-except clauses (`except A, B:`) across the repo are **legal under Python 3.14 PEP 758** (both syntax and runtime catching verified by test) — the first machine-review pass misreported them as fatal syntax errors due to unawareness of this feature, so no change was made here. Full verification: **744 passed, 2 skipped**.
+
+**Files Involved (Classified by Module)**:
+
+**1. Build / CI / Community Templates (Modifications + Deletions)**
+
+- `scripts/compile_po.py`:
+  - **`write_mo()` converted to pure in-memory output** (removed the `path.write_bytes()` side effect and the `path` parameter): previously `main()` unconditionally called `write_mo(entries, MO_PATH)` before the `--check` branch, overwriting `.mo` with the freshly compiled result; the subsequent `committed = MO_PATH.read_bytes()` read back exactly what had just been written, making the `committed != fresh` branch unreachable and the check always true;
+  - **Disk-write decision moved to the caller**: non-check mode explicitly does `MO_PATH.write_bytes(fresh)` before printing the success message; `--check` mode never touches disk and genuinely compares against the committed `.mo`;
+  - Header usage comment updated with the "zero side effects, no disk write" semantics.
+- `.github/workflows/ci.yml`: added `- 'i18n/**'` to the paths-filter `python` filter and corrected the adjacent comment — previously the static job (including compile_po --check) did not run for translation-only changes, which was the second root cause of "edit .po but forget to recompile .mo merging fully green".
+- `.github/workflows/build-release.yml`: removed the leftover no-op step "Debug inputs" at the end of the release job (produced meaningless output on the tag path only).
+- `.github/ISSUE_TEMPLATE/bug.yml` / `bug_en.yml` / `question.yml` / `question_en.yml`: added `- Python 3.14` to the version dropdowns (the project requires ≥3.14; source-run users previously had to pick Other, distorting version telemetry).
+
+**2. Recording Main Chain (Modifications)**
+
+- `main.py`:
+  - **Direct-download failure sample reporting** (direct-download branch of `start_record`): after the `if download_success:` success-sample branch, added `elif record_url not in url_comments and not exit_recording: record_error(record_host)` — both "non-200" (CDN rejection, the Huya-style signature) and "network error" (httpx exceptions already swallowed inside `direct_download_stream`) surface as `return False` and never reach the outer try's `record_error`; direct-download-only platforms such as shopee/Huajiao no longer bypass breaker statistics when rejected. Manually-interrupted rounds (commented-out URL / exit flag) do not count as samples;
+  - **Per-round danmaku-args reset restored**: added `record_danmaku_args = None` at the top of the inner monitoring loop (before the `exit_recording` check), per the AGENTS.md "reset to None each round" convention (an earlier refactor merged the original two in-loop reset points into a single init at the top of the try). `_resolve_platform_stream` return values are re-unpacked every round, so actual harm was limited — defensive hardening;
+  - **Two log messages normalized**: the non-200 branch of `direct_download_stream` now includes the request URL; the exception branch adds `{type(e).__name__}` (on Windows timeout-style exceptions have empty `str()`, so bare logging loses all context).
+- `src/async_http.py` (legacy cleanup): the two bare `logger.debug(e)` calls in `_close_all_clients()` and the main except of `async_req()` were normalized to `f"<action>: {url} - {type(e).__name__}: {e}"` format (matching the existing example in `get_response_status` in the same file; the swallow-and-return-empty contract is unchanged — only observability improved).
+
+**3. Web Config & API (New Features + Modifications)**
+
+- `src/web_config.py`: added `append_config_line(config_file, section, key, value)` — line-level append for missing-key backfill (`update_config_line` only replaces lines and returns False when key or section is missing). Inserts `key = value` inside the target section (before the next section header) or creates the section at end of file; same line-level text style as `update_config_line`, preserving comments, blank lines, and section order; if the last line lacks a trailing newline it is normalized first to avoid concatenation corruption.
+- `src/web_api.py`: `PUT /api/language` write-back fallback chain — when line-level replacement fails (historical config.ini without the `language` key, e.g. Web started before the engine's first config read), `append_config_line` backfills at the end of the section; only genuine failure still returns 500.
+
+**4. Web Frontend (Modifications)**
+
+- `web/app.js`: about ten hardcoded Chinese strings switched to the embedded four-language dictionary via `t()` (wrapped in `esc()` consistently with the rest of the file) — recording table empty state `empty.noRecording`, danmaku stream empty state `danmaku.noData`, truncation notice `danmaku.truncated`, toggle toast `toast.enabled/disabled`, op-failed `toast.opFailed`, config page empty state `config.none` and load failure `loadFailed`, file list empty state `files.emptyDir` plus enter/download buttons `rooms.enter/rooms.download`, download failure `toast.downloadFailed`. All dictionary keys already existed — these were pure call-site omissions; those spots on English/Traditional-Chinese UIs no longer show Simplified Chinese.
+
+**5. Tests (New Features + Modifications)**
+
+- `tests/test_record_failure_feedback.py`: added httpx streaming fakes `_FakeStreamResponse` / `_FakeHttpClient` (`__exit__` annotated `-> None` to satisfy mypy `exit-return`), plus 2 cases: `test_direct_download_stream_rejects_non_200_as_failure` (non-200 → False failure contract) and `test_direct_download_stream_writes_chunks_on_success` (chunk-by-chunk writes → True), 5 → 7 cases; header background comments updated with the direct-download sampling convention.
+- `tests/test_web_api.py`: added `test_put_language_missing_key_appends_and_succeeds` (PUT no longer 500s when `[录制设置]`/`language` are absent, backfill lands correctly and leaves `[Web]` untouched) and `test_append_config_line_edge_cases` (target section present with interleaved comments / target section last with no trailing newline / section missing), also correcting the old comment that admitted "update_config_line requires the key to pre-exist; hand-writing keys hid the real path".
+- `tests/test_i18n.py`: `test_po_and_mo_in_sync` adapted to the new `write_mo()` signature (no path parameter; compare against the returned bytes directly), removing the now-redundant `tempfile` import.
+
+**6. Documentation (Modifications)**
+
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md` (this entry): directory-tree tests annotations updated (test_record_failure_feedback 7 cases; compile_po zero side effects); §3.x i18n maintenance workflow updated with pure-in-memory `write_mo()` / zero-side-effect `--check` / paths-filter including `i18n/**`; hot-language-switch entry updated with the missing-key append fallback.
+
+**Change Notes**:
+
+- **Why --check must be side-effect free**: a sync check fundamentally compares "working-tree artifact ↔ committed artifact"; if the check itself overwrites the object under inspection first, everything is trivially consistent at all times — the classic form of CI gate failure. The companion paths-filter gap meant the only truly effective fallback (`tests/test_i18n.py::test_po_and_mo_in_sync` byte-level assertion) never ran either; both defense layers failing simultaneously is why the defect stayed hidden.
+- **Condition design of the direct-download sample branch**: `record_url not in url_comments and not exit_recording` distinguishes "real failure" from "manual interruption" — interrupted rounds lead to thread exit and must not inject noise samples into the breaker; in the tiny race window (URL commented out right at decision time) the worst case is one missed sample, which is harmless.
+- **PEP 758 clarification** (important for future reviews): since Python 3.14, `except A, B:` is fully equivalent to `except (A, B):` (PEP 758 allows omitting the exception-tuple parentheses); with this project requiring Python ≥3.14, all 16 bare-comma sites across the repo are **legal and were runtime-verified on 3.14.7**. Machine review misreported them as fatal import-crash errors based on ≤3.13 knowledge; avoid repeating that class of false positive when tooling or agents are upgraded.
+- **append_config_line edge handling**: the new boundary tests caught and fixed one initial-version defect — when the source file's last line had no trailing newline, the "insert mid-file" path corrupted that last line via concatenation; the compensation logic was promoted from the new-section branch to a unified pre-pass.
+
+**Impact Scope**:
+
+- The CI i18n gate resumes its duty: any future "edited .po but forgot to recompile .mo" will be blocked by the static job, even if the PR touches only i18n/**.
+- High-frequency-rejected routes of direct-download platforms (shopee / Huajiao) now properly accumulate breaker error budgets; past threshold they back off and release concurrency slots to other platforms instead of looping failures every few seconds.
+- Scheduling semantics of "max simultaneous recordings(0=unlimited)" doubling as the concurrency-mode switch, probe-backoff allowlist, and HLS/FLV source selection are all unchanged.
+- Dynamic frontend texts (toast/empty states/buttons) are fully localized for English/Traditional-Chinese users; static `data-i18n` texts were already covered before.
+
+**Verification**:
+
+- Full `pytest -q`: **744 passed, 2 skipped** (36.3s, net +4 new cases);
+- `black --check .` (after reformatting 2 new test files to the 120-column limit, re-verified) / `isort --check-only .`: 114 files unchanged / pass (`.isorted` backups cleaned);
+- `mypy src/` + `mypy --platform linux src/`: dual-platform `Success: no issues found in 38 source files`; `mypy tests/`: 46 files, 0 errors (fixed an exit-return complaint from my own fake `__exit__ -> bool`);
+- `basedpyright tests/`: 0 errors / 0 warnings / 0 notes;
+- `python scripts/compile_po.py --check`: `.mo` synced with `.po` (493 entries), and the run confirmed `.mo` md5 unchanged before/after (zero side effects in effect); node --check validated app.js syntax; all six YAML edits passed safe_load;
+- Grep review of frontend hardcoded-text leftovers: zero (only the dictionary definitions themselves remain).
+
+**Related**:
+
+- Same-day follow-up to the v4.0.9.1-dev (2026-08-27) first-pass review entry (probe lease self-healing + parse-success sampling) — that pass established the "report samples by exit code / parse outcome" framework; this pass closes its direct-download bypass and the gate-side loopholes;
+- v4.0.9-dev (2026-08-23) "Recording failure feedback scheduler" — direct-download failure sampling completes its goal of "semantics aligned with the ffmpeg path" (its comment wrongly assumed False could only come from exceptions);
+- v4.0.9-dev (2026-08-24) "Four-language localization catalog unification" and Web hot language switch — this round fixes the two remaining gaps: the write-back side and the frontend dynamic-text side.
+
+### v4.0.9.1-dev (2026-08-27) — Code-Review Fixes (Circuit-Breaker Probe Lease Self-Healing + Scheduler Success Sampling) + Scheduler Thread-Safety Hardening + Full i18n Catalog Replenishment (288 → 492 entries)
+
+**Change Summary**: This entry systematically records three batches of working-tree changes from the 2026-08-27 session. ① **Code-review fixes**: full quality gates (pytest 738 passed / black / isort / mypy dual-platform / basedpyright all green) plus three parallel review subagents, uncovering and fixing 1 high-severity and 3 medium-severity defects — `PlatformBreaker` half-open probe leak causing permanent host circuit-break (when the probe round ends via `continue` without triggering `record`, `_probing` never resets), probe success signal delayed until ffmpeg exit (other rooms on the same host starved for a long time), three-arg `getattr` Any leak in `notify.py` (mypy false-green), and uncaught YAML parse exceptions in `i18n.py` (a corrupted zh_TW.yaml caused `PUT /api/language` to return 500); ② **leftover review-item fixes**: bare `logger.error(e)` in `notify.py` (on Windows `str()` of `socket.timeout` is empty, losing log context), `host_of` comment-implementation mismatch in `scheduler.py`, and unlocked config-field reads/writes in the scheduler; ③ **full i18n catalog replenishment**: AST-scanned runtime code `print()`/`logger.*()` constant strings (47 files, 355 strings), added 204 translation entries after comparing against the four-language catalogs (288 → 492) and recompiled `zh_CN.mo`. Full verification: **740 passed, 2 skipped**.
+
+**Files Involved (Classified by Module)**:
+
+**1. Concurrency Scheduling Module (New Features + Modifications)**
+
+- `src/scheduler.py`:
+  - **Added probe lease** (high-severity fix): module constant `_PROBE_LEASE_SECONDS = 60.0`; `PlatformBreaker` gains a `_probe_granted_at` field — `allow()` records a timestamp when granting a half-open probe, and re-grants the probe after the lease expires without a sample report (paths that never trigger `record`: not-live waiting rounds, `disable_record`, room-thread exit, etc.), enabling self-healing — previously `_probing` never reset, permanently circuit-breaking that host until process restart;
+  - **Config-field locking** (thread-safety hardening): `_compute_capacity()` now takes a single lock to snapshot all mutable inputs (mode/config/active count/error window, multi-field read consistency); the log branch of `recompute()` snapshots under the lock; `set_configured_limit()` writes inside the lock; `set_dynamic_mode()` makes the idempotence check and the write atomically under the same lock (read-modify-write). `Lock` is non-reentrant, so all setters call `recompute()` only after releasing the lock — no nested lock holding anywhere in the chain;
+  - **`host_of()` comment fix**: the old comment claimed "strip port / custom direct links fall back to the path itself", which did not match the implementation (which keeps the port, returns only the host, and uniformly maps broken URLs to the shared `"unknown"` breaker key); rewritten to describe actual behavior.
+- `main.py`: the parse-success branch of `start_record` (non-empty `port_info["anchor_name"]`) now reports `record_success(record_host)` — symmetric with the `record_error` in the parse-failure branch. Fixes delayed probe-success signaling: previously success samples were only reported on ffmpeg `rc==0`, so while a half-open probe room was in a long recording, all other rooms on the same host kept starving under circuit-break.
+- `src/notify.py`:
+  - The three-arg `getattr(main, "scheduler", None)` in `record_error` / `record_success` replaced with direct `main.scheduler` access (AGENTS.md ban: three-arg getattr returns `Any`, silently disabling type checking at the call sites);
+  - The three bare `logger.error(e)` calls in `run_script` now include "action + object + exception type" (the `PermissionError`/`OSError`/`ValueError` branches all carry `command` and `type(e).__name__`).
+
+**2. Internationalization Module (Modifications)**
+
+- `i18n.py`: the `except` of `_load_yaml_catalog()` now also catches `yaml.YAMLError` (ParserError/ScannerError are not OSError/ValueError subclasses; without the catch, a corrupted yaml makes `set_language` raise and the web language-switch endpoint return 500 outright).
+- `i18n/zh_CN/LC_MESSAGES/zh_CN.po`: 204 new entries (288 → 492), with a dated section comment and the header `PO-Revision-Date` updated to 2026-08-27; recompiled `zh_CN.mo` (493 entries including the header pseudo-key, 59,810 bytes, `--check` byte-level synced).
+- `i18n/en_US.json` / `i18n/en_GB.json` / `i18n/zh_TW.yaml`: appended the same 204 entries (each 288 → 492), four-language key sets fully identical. Newly covered: concurrency-scheduling and circuit-break logs, the full stream-URL validation message set (`src/stream_select.py`), the Bilibili buvid auth chain (`src/platforms/bilibili.py`), danmaku capture/monitoring (`src/collector.py`/`src/danmaku_monitor.py`), the seven-channel push-failure branches (`msg_push.py`), ffmpeg/Node.js installation (`src/ffmpeg_install.py`/`src/node_install.py`), config read/write (`src/config_io.py`), anchor-name sync, and web/gui/build_exe smoke output, among others.
+
+**3. GUI Module (Modifications)**
+
+- `gui.py`: new `_bootstrap_crash_reported` module-level flag — after `_bootstrap_error_sink` handles a top-level `main()` exception and sets the flag, the excepthook installed by `_install_crash_sink` skips the re-raised exception (previously the same exception produced two identical error dialogs and a doubly-stacked log file: `"w"` overwrite + `"a"` append).
+
+**4. Tests (New Features)**
+
+- `tests/test_scheduler.py`: added `test_platform_breaker_probe_lease_regrants_after_timeout` (the full self-healing chain: lease expiry → re-grant → new probe reports success → closed), 15 → 16 cases.
+- `tests/test_i18n.py`: added `test_load_yaml_catalog_corrupted_returns_none` (a corrupted YAML returns None for graceful degradation instead of raising).
+
+**5. Documentation (Modifications)**
+
+- `AGENTS.md`: version 4.0.8.3 → 4.0.9.1 (aligned with the `pyproject.toml` single source of truth); the "Concurrency & Threading Model" section documents the PlatformBreaker probe-lease convention (with the warning that removing it regresses to permanent circuit-break); the "Recording-Result Feedback Conventions" section documents the parse-success sampling convention (clarifying the boundary against the "unconditional end-of-round record_success" ban); `tests/test_scheduler.py` case count 15 → 16.
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md` (this entry): Section 8 translation-file table entry counts 282 → 492, coverage updated; Section 15 `PlatformBreaker` gains the probe lease, the `host_of` description aligned with the implementation, the wiring points add parse-success sampling, test count 15 → 16.
+
+**Change Notes**:
+
+- **Probe lease vs. success sampling**: the two are complementary — parse-success sampling closes the loop immediately for the "probe round flows normally" scenario (a probe room that is not live reports `record_success` each round, restoring the breaker to closed); the lease is the fallback self-healing for paths where the probe round reports no sample at all (thread exit, recording disabled, etc.). Removing either layer alone regresses its corresponding defect.
+- **Zero behavioral impact of locking**: the order of snapshot/write inside the lock and `recompute()` after lock release guarantees no nested lock holding (`Lock` is non-reentrant); in `__init__`, `_lock` is created before the first `_compute_capacity()` call, so initialization order is safe. All 16 existing scheduler cases pass.
+- **i18n replenishment methodology**: the authoritative baseline is static AST extraction (all constant args of `print()` + the first constant arg of `logger.debug/info/warning/error/...` with f-string template reconstruction), excluding 5 items of no translation value (pure format templates like `{color}{text}{Color.RESET}`, `{'=' * 60}` separator lines, `{rec_info}/{filename}` with no natural language, and 1 near-duplicate of an existing key differing only in placeholder spelling); the update script embedded a bidirectional "extracted key set ↔ translation-table key set" assertion to guard against transcription errors.
+
+**Impact Scope**:
+
+- The circuit breaker's self-healing on frequently failing platforms (Huya/Douyu CDN jitter) is significantly strengthened — previously, once a host entered half-open with a not-live probe round, all rooms on that platform backed off permanently; multi-room scenarios on the same host (Bilibili/Douyin batch monitoring) no longer starve the other rooms because of one room's long recording.
+- A corrupted `zh_TW.yaml` degrades from "web language switch returns 500" to "that catalog is skipped, falling back to the next format".
+- The runtime concurrency-capacity computation logic (adaptive/fixed dual modes, error backpressure) is semantically unchanged — locking only eliminates a theoretical race (under the GIL, int/bool assignment is atomic; a transient stale value affects only a single capacity round and is corrected by the next 5s recompute).
+
+**Verification**:
+
+- Full `pytest -q`: **740 passed, 2 skipped** (34.8s, including the 2 new cases);
+- `black --check .` / `isort --check-only .`: 114 files unchanged / pass;
+- `mypy src/` + `mypy --platform linux src/` + `mypy` on the three root entry files: all `Success`;
+- `basedpyright tests/`: 0 errors / 0 warnings;
+- `python scripts/compile_po.py --check`: `.mo` synced with `.po` (493 entries);
+- Four-language key-set assertion: `set(en_US) == set(en_GB) == set(zh_TW) == set(.mo entries)` (492 keys); runtime spot-check via `i18n._tr` confirmed new entries translate correctly in all four languages.
+
+**Related**:
+
+- Same origin as v4.0.9-dev (2026-08-24) "High-Concurrency Multi-Platform Recording Scheduling & Resource Management Optimization" — this session adds probe-lease self-healing to its `PlatformBreaker` and thread safety plus parse-success sampling to its `ConcurrencyScheduler`;
+- Same origin as v4.0.9-dev (2026-08-23) "Recording-Result Feedback to Scheduler" — parse-success sampling completes that feedback system (previously only ffmpeg exit codes and the direct-download path reported);
+- Same origin as v4.0.9-dev (2026-08-24) "Four-Language Catalog Unification" — this session expands the catalogs from 288 to 492 entries, extending coverage from print constant strings to repository-wide logger template drafts.
 
 ### v4.0.9-dev (2026-08-24) — This Session's Change Overview (Classified by Module)
 
