@@ -1,6 +1,6 @@
 # DouyinLiveRecorder 项目架构文档
 
-简体中文  |  [**English**](WIKI_EN.md)
+简体中文  |  [**English**](WIKI_EN)
 
 ## 目录
 
@@ -36,12 +36,12 @@
 
 | 分类       | 路径                     | 数量  | 性质                                             | 是否手工维护 |
 | -------- | ---------------------- | --- | ---------------------------------------------- | ------ |
-| 项目根文档    | `*.md`（仓库根目录）          | 3   | 事实来源（source of truth）                          | ✅ 是    |
+| 项目根文档    | `*.md`（仓库根目录）          | 5   | 事实来源（source of truth，中英双语文档各成对）              | ✅ 是    |
 | 自动生成仓库文档 | `.qoder/repowiki/**`   | 302 | AI 基于代码生成的英文架构/知识库（content 72 + knowledge 230） | ❌ 自动生成 |
 | 工作区记忆    | `.workbuddy/memory/**` | 12  | 本机 agent 每日工作日志                                | ❌ 缓存   |
 | 历史记忆     | `.codebuddy/memory/**` | 7   | 旧版 agent 记忆（遗留）                                | ❌ 缓存   |
 
-**结论**：真正由人工维护、应作为改动来源的文档仅为仓库根目录的 **3 个**；其余 321 个为 AI 生成的衍生文档或本地缓存，不应合并进本文档，以免引入与代码不同步的冗余内容。
+**结论**：真正由人工维护、应作为改动来源的文档仅为仓库根目录的 **5 个**；其余为 AI 生成的衍生文档或本地缓存，不应合并进本文档，以免引入与代码不同步的冗余内容。（统计快照生成于 2026-08-09；根文档数于 2026-08-28 随中英双语文档补齐更新为 5）
 
 ### 根文档索引
 
@@ -50,8 +50,10 @@
 | `AGENTS.md`    | 编码代理约定      | 版本号单一事实源（`pyproject.toml`）、代码风格（black / isort / mypy）、项目结构、依赖/测试/构建命令、关键约定 |
 | `README.md`    | 用户/开发者说明    | 功能特性、已支持平台（51 个）、快速开始、配置说明、使用说明、Docker 部署、开发指南、FAQ、更新日志                    |
 | `CODE_WIKI.md` | 项目架构文档（本文档） | 模块详解、依赖关系、设计模式、常见问题排查、贡献指南、更新日志                                            |
+| `README_EN.md` | 用户/开发者说明（英文） | `README.md` 的英文对应版（2026-08-24 新增，与中文版结构对齐）                                  |
+| `CODE_WIKI_EN.md` | 项目架构文档（英文） | 本文档的英文对应版（2026-08-24 新增，条目与中文版一一对应）                                          |
 
-> 三份文档职责互补：改动平台支持/配置项时须同步更新 `README.md` 与本文档；工程约定以 `AGENTS.md` 为准。
+> 五份文档职责互补：改动平台支持/配置项时须同步更新 `README.md` 与本文档；工程约定以 `AGENTS.md` 为准；`README_EN.md` / `CODE_WIKI_EN.md` 随对应中文版同步更新。
 
 ---
 
@@ -233,6 +235,7 @@ DouyinLiveRecorder/
 │   ├── danmaku_monitor.py               # 弹幕监控枢纽（进程单例，内存快照 + JSONL 边车）
 │   ├── srt_writer.py                    # SRT 字幕分段写入（时间轴对齐 ffmpeg segment）
 │   ├── ws_client.py                     # 弹幕 WebSocket 传输层（各平台弹幕共用，proxy=None 直连）
+│   ├── log_archive.py                   # 运行日志归档（停止录制流程收尾：四日志按时间戳改名）
 │   ├── platforms/                       # 各平台弹幕客户端：Douyin/Douyu/Huya/Bilibili/Twitch + 私有签名 _tars/_xbogus
 │   └── proto/                           # 抖音弹幕 protobuf（douyin.proto + 生成的 douyin_pb2）
 ├── web/                                 # Web 管理面板前端
@@ -260,11 +263,13 @@ DouyinLiveRecorder/
 ├── build_exe.py                         # PyInstaller 打包脚本（CLI/GUI/Web 三入口）
 ├── DouyinLiveRecorder.spec              # 由 build_exe.py 自动生成（.gitignore 已忽略）
 ├── requirements.txt                     # Python 依赖列表
+├── uv.lock                              # uv 依赖锁文件（随仓库分发；镜像/CI 走 pip + requirements.txt，不消费）
 ├── pyproject.toml                      # Python 项目配置（版本号/工具配置/覆盖率门禁单一事实源）
-├── .coveragerc-concurrency             # 并发测试专用覆盖率配置（CI concurrency-test job 使用，不设全局阈值）
 ├── scripts/                             # 辅助脚本
 │   ├── check_version.py                # 版本号一致性校验（CI static job 调用）
-│   ├── compile_po.py                   # gettext 翻译编译（.po → .mo；--check 校验同步，CI static job 调用）
+│   ├── check_coverage.py               # 逐模块覆盖率门禁（CI test job 调用，阈值 MODULE_THRESHOLDS）
+│   ├── compile_po.py                   # gettext 翻译编译（.po → .mo；--check 零副作用校验同步，CI static job 调用）
+│   ├── extract_i18n_strings.py         # i18n 待翻译串提取器（AST 扫描 print/logger 字面量 + 四语目录比对，维护期使用）
 │   └── sync_version.py                 # 版本号同步脚本（pyproject → 各文档）
 ├── Dockerfile                          # Docker 构建文件（多阶段）
 ├── docker-compose.yaml                 # Docker Compose（recorder/web/gui 三服务）
@@ -288,8 +293,8 @@ DouyinLiveRecorder/
 │   ├── test_concurrency.py             # 线程安全并发测试
 │   ├── test_i18n.py                    # i18n 翻译加载/环境变量独立性/po-mo 同步回归测试
 │   ├── test_anchor_rename.py           # 主播名自动同步测试（config_io.update_anchor_name + main.rename_anchor_directory）
-│   ├── test_scheduler.py               # 调度器测试（ResizableSemaphore / PlatformBreaker / ConcurrencyScheduler 共 15 用例）
-│   ├── test_record_failure_feedback.py # 录制结果反馈测试（成功样本/快速失败退避/慢速失败/缺 -i/容量回退共 5 用例）
+│   ├── test_scheduler.py               # 调度器测试（ResizableSemaphore / PlatformBreaker / ConcurrencyScheduler 共 16 用例）
+│   ├── test_record_failure_feedback.py # 录制结果反馈测试（成功样本/快速失败退避/慢速失败/缺 -i/容量回退/直下失败与成功样本共 7 用例）
 │   ├── test_stream_select.py           # 流选择与探针退避标记测试
 │   ├── test_cookie_cache.py            # 访客 Cookie 缓存测试
 │   ├── test_danmaku_monitor.py         # 弹幕监控枢纽测试
@@ -302,8 +307,10 @@ DouyinLiveRecorder/
 ├── .github/                             # GitHub Actions 工作流目录
 │   ├── ISSUE_TEMPLATE/                 # Issue 模板（Bug 报告 / 功能请求）
 │   ├── PULL_REQUEST_TEMPLATE.md         # PR 模板
+│   ├── actions/
+│   │   └── retry/                      # 复合动作：网络安装命令线性退避重试包装（ci.yml / build-release.yml 共用）
 │   └── workflows/
-│       ├── ci.yml                      # CI 静态验证（static/typecheck/test/concurrency/integration/build-verify）
+│       ├── ci.yml                      # CI 静态验证（setup/static/typecheck/test/concurrency/integration/build-verify/summary）
 │       ├── build-release.yml           # 三平台构建（lite + full 双产物）+ 自动发布 Release
 │       └── issue-translator.yml        # Issue 自动翻译工作流（中英互译）
 ├── .coveragerc-concurrency             # 并发测试专用覆盖率配置（CI concurrency-test job 使用，不设全局阈值）
@@ -575,30 +582,37 @@ NETEASE_QUALITY_MAP = {"blueray": "OD", "ultra": "UHD", "high": "HD", "standard"
 
 - `translated_print` 包装 `builtins.print`，自动翻译调用者来自项目根（`src/` 包及 `main.py` 等顶层脚本）的输出；`main.py` 导入时无条件安装 `builtins.print = translated_print`（任何语言下均安装——zh_CN/zh_TW 把英文常量串译为中文，en_US/en_GB 把中文串译为英文，未知串恒等返回）
 - 支持源码运行和 PyInstaller 打包两种路径检测（`_internal/i18n` vs `i18n/`）
-- **多格式目录加载（2026-08 起）**：`i18n.py` 按语言依次探测 gettext `.mo` → `<lang>.json` → `<lang>.yaml`，三种格式均为「原文 → 译文」扁平映射，行为一致；`PyYAML` 为运行时依赖（缺失时仅损失 YAML 格式支持）
-- **语言热切换**：`set_language(lang)` 归一化（`normalize_language` 别名表：zh_cn/zh-CN/en/en-US/zh-Hant/zh_CN.UTF-8 等写法均可）后热替换 `_tr` 翻译函数，无需重启进程。三个切换入口：Web 面板（`GET/PUT /api/language`，写回 config + 热切换 + 前端 `data-i18n` 文案重绘）、GUI（侧边栏「语言 Language」菜单）、CLI 主循环（每轮按 config 重同步）
+- **多格式目录加载（2026-08 起）**：`i18n.py` 按语言依次探测 gettext `.mo` → `<lang>.json` → `<lang>.yaml`，三种格式均为「原文 → 译文」扁平映射，行为一致；`PyYAML` 为运行时依赖（缺失时仅损失 YAML 格式支持）。`_load_yaml_catalog()` 捕获 `yaml.YAMLError`（非 OSError/ValueError 子类）——损坏的 yaml 目录返回 None 降级到下一格式，而非让 `set_language` 抛异常（Web 语言切换接口 500）
+- **语言热切换**：`set_language(lang)` 归一化（`normalize_language` 别名表：zh_cn/zh-CN/en/en-US/zh-Hant/zh_CN.UTF-8 等写法均可）后热替换 `_tr` 翻译函数，无需重启进程。三个切换入口：Web 面板（`GET/PUT /api/language`，写回 config + 热切换 + 前端 `data-i18n` 文案重绘；`PUT` 在配置缺 `language` 键时降级为节末追加补建，不再恒 500）、GUI（侧边栏「语言 Language」菜单）、CLI 主循环（每轮按 config 重同步）
 - 默认语言：简体中文（zh_CN）；受支持语言：zh_CN / en_US / en_GB / zh_TW
 
 **翻译文件**:
 
-| 文件                                | 说明                                       | 条目数 |
-| --------------------------------- | ---------------------------------------- | --- |
-| `i18n/zh_CN/LC_MESSAGES/zh_CN.po` | 简体中文翻译源文件（gettext，可编辑）                   | 282 |
-| `i18n/zh_CN/LC_MESSAGES/zh_CN.mo` | 编译后的二进制翻译文件（gettext 运行时唯一读取，随仓库/镜像分发）    | 282 |
-| `i18n/en_US.json`                 | 英语（美国）目录（JSON 格式，英文源恒等 + 中文源译英）          | 282 |
-| `i18n/en_GB.json`                 | 英语（英国）目录（JSON 格式，英式拼写：minimise/log in 等） | 282 |
-| `i18n/zh_TW.yaml`                 | 繁体中文目录（YAML 格式，简→繁字符转换 + 台湾用语适配）         | 282 |
+| 文件                                | 说明                                             | 条目数 |
+| --------------------------------- | ---------------------------------------------- | --- |
+| `i18n/zh_CN/LC_MESSAGES/zh_CN.po` | 简体中文翻译源文件（gettext，可编辑）                         | 496 |
+| `i18n/zh_CN/LC_MESSAGES/zh_CN.mo` | 编译后的二进制翻译文件（gettext 运行时唯一读取，随仓库/镜像分发）          | 496 |
+| `i18n/en_US.json`                 | 英语（美国）目录（JSON 格式，英文源恒等 + 中文源译英）                | 496 |
+| `i18n/en_GB.json`                 | 英语（英国）目录（JSON 格式，英式拼写：minimise/unrecognised 等） | 496 |
+| `i18n/zh_TW.yaml`                 | 繁体中文目录（YAML 格式，简→繁字符转换 + 台湾用语适配）               | 496 |
 
-**维护流程**: 修改 `.po` 后必须执行 `python scripts/compile_po.py` 重新编译并一并提交 `.mo`，否则翻译改动不会生效；`python scripts/compile_po.py --check`（CI `static` job）会在两者不同步时拦截。**四种语言的目录键集合必须一致**（`tests/test_i18n.py::test_catalogs_share_same_keyset` 强制校验）——新增 msgid 时需同步更新四个目录。
+**维护流程**: 修改 `.po` 后必须执行 `python scripts/compile_po.py` 重新编译并一并提交 `.mo`，否则翻译改动不会生效；`python scripts/compile_po.py --check`（CI `static` job）在两者不同步时拦截——其内部 `write_mo()` 为**纯内存产出不落盘**，`--check` 模式零副作用、真实比对磁盘上已提交的 `.mo`，仅非 check 模式才写盘。CI 路径过滤器（paths-filter）将 `i18n/**` 视为触发条件：纯翻译变更同样会运行该门禁。**四种语言的目录键集合必须一致**（`tests/test_i18n.py::test_catalogs_share_same_keyset` 强制校验）——新增 msgid 时需同步更新四个目录。新增待翻译串的提取与比对用 `python scripts/extract_i18n_strings.py`（AST 扫描运行时代码 print 常量串 + logger f-string 模板底稿并与四语目录比对；f-string 模板归一化约定：格式/转换符丢弃、表达式内双引号转单引号；纯占位符模板（如 `{color}{text}`）与 gettext 头部空 msgid 已过滤，不产生噪声）。
 
-**翻译覆盖范围**:
+**翻译覆盖范围**（2026-08-27 全量补全后，覆盖运行时全部常量串与 logger 模板底稿）:
 
-- `src/spider.py` — 各平台直播数据获取消息（36 条）
-- `main.py` — 主程序通用消息（82 条）
-- `gui.py` — GUI 界面消息（69 条）
-- `src/room.py` — 直播间信息解析异常消息（3 条）
-- `src/utils.py` — 配置文件读写、磁盘空间消息（6 条）
-- `src/notify.py` — bash 脚本 shebang 缺失提示（1 条）
+- `src/spider.py` — 各平台直播数据获取/登录/风控消息（含 B站 buvid 认证链路）
+- `main.py` — 主程序通用消息、录制链、画质降级、主播名同步、磁盘空间
+- `gui.py` — GUI 界面消息（控件文本、进程管理、托盘、退出确认）
+- `src/scheduler.py` — 并发模式切换与容量调整播报
+- `src/stream_select.py` — 流地址校验全套消息（探针退避、GET 复核、末位放行）
+- `src/collector.py` / `src/danmaku_monitor.py` — 弹幕采集与监控
+- `src/async_http.py` / `src/sync_http.py` / `src/cookie_cache.py` — HTTP 客户端与 cookie 缓存
+- `msg_push.py` — 七渠道推送失败分支（微信/钉钉/TG/Bark/ntfy/PushPlus/邮件）
+- `src/ffmpeg_install.py` / `src/node_install.py` — ffmpeg/Node.js 自动安装
+- `src/config_io.py` / `src/utils.py` — 配置读写、备份、磁盘空间
+- `src/notify.py` — 自定义脚本执行错误
+- `web.py` / `src/web_tray.py` — Web 面板启动与托盘
+- `src/room.py` / `src/recorder_status.py` / `src/ttwid.py` / `src/ffmpeg_proc.py` / `src/platforms/bilibili.py` / `src/platforms/douyin.py` / `build_exe.py` — 其余运行时消息
 
 > 注：运行时真正参与翻译查找的是 `print()` 输出的常量英文串；`logger.*` 输出与 f-string 插值后的文本不经过查找，目录中相关条目仅作为后续日志接入 i18n 时的现成翻译底稿保留。
 
@@ -733,6 +747,7 @@ NETEASE_QUALITY_MAP = {"blueray": "OD", "ultra": "UHD", "high": "HD", "standard"
 | `/api/rooms`        | GET/POST   | 直播间列表查询 / 新增             |
 | `/api/rooms/{url}`  | PUT/DELETE | 编辑 / 删除直播间               |
 | `/api/rooms/toggle` | POST       | 启用 / 禁用直播间               |
+| `/api/recording/toggle` | POST   | 录制全局开关（开始/停止录制；停止时触发运行日志归档） |
 | `/api/config`       | GET/PUT    | 读取 / 修改配置                |
 | `/api/logs/stream`  | GET        | SSE 实时日志推送               |
 
@@ -812,9 +827,7 @@ NETEASE_QUALITY_MAP = {"blueray": "OD", "ultra": "UHD", "high": "HD", "standard"
 **核心类**:
 
 - **`ResizableSemaphore`**: 可运行时调容的信号量，实现上下文管理器协议。支持 `set_value(n)` 运行时增减容量——增大时唤醒相应数量的等待者，减小时仅降低上限、不强行回收已持有槽位。`__init__` / `set_value` 允许容量为 0（暂停态）。消除旧「销毁重建信号量」的竞态风险。
-
-- **`PlatformBreaker`**: 按 key（host）隔离的熔断器，实现 `closed → open → half-open` 三态状态机。连续失败样本比例超阈值即 open（跳过探测并进入冷却），冷却后经**唯一**探针放行；探针成功恢复 closed、失败重新 open。用于将单平台抖动隔离降级，避免连锁拖垮全局。
-
+- **`PlatformBreaker`**: 按 key（host）隔离的熔断器，实现 `closed → open → half-open` 三态状态机。连续失败样本比例超阈值即 open（跳过探测并进入冷却），冷却后经**唯一**探针放行；探针成功恢复 closed、失败重新 open。用于将单平台抖动隔离降级，避免连锁拖垮全局。**探针带租约（`_PROBE_LEASE_SECONDS = 60s`，2026-08-27 起）**：探针被授予后超过租约仍未回报样本（主播未开播等待轮、`disable_record`、房间线程退出等不触发 `record` 的路径）时，`allow()` 重新授予探针实现自愈——无租约时 `_probing` 标志永不复位会导致该 host 永久熔断直到进程重启。
 - **`ConcurrencyScheduler`**: 调度中枢，整合自适应容量、平台熔断、录制并发上限三大能力。
   - **网络并发容量** = `max(配置下限, min(上限, ceil(活跃数/缩放因子)))`；错误率极高时温和降容但永不低于安全下限（默认 min=8 / max=128）
   - **自适应模式**（默认，`最大同时录制数(0为不限制) = 0`）：容量随活跃任务数动态缩放，错误率反馈驱动温和背压
@@ -824,25 +837,28 @@ NETEASE_QUALITY_MAP = {"blueray": "OD", "ultra": "UHD", "high": "HD", "standard"
 
 **关键函数**:
 
-- `host_of(url)`: 从 URL 提取主机名（小写、去端口/路径/查询）作为熔断 key；自定义 flv/m3u8 直链退回路径本身
-- `allow(key)`: 预检指定 host 是否已熔断，返回 False 时调用方应跳过本轮探测
+- `host_of(url)`: 从 URL 提取主机名（截到首个 `/`、`?`、`#` 为止，小写、保留端口）作为熔断 key；空串或解析异常统一归 `"unknown"`（互不相关的坏 URL 共享同一熔断 key，粗粒度兜底）
+- `allow(key)`: 预检指定 host 是否已熔断，返回 False 时调用方应跳过本轮探测；half-open 态带探针租约（见 `PlatformBreaker`）
 - `record_error(key)` / `record_success(key)`: 按 host 计入成功/失败样本，驱动熔断器状态迁移
 
 **接线点**（固定几处，不改动 50+ 平台分派函数）:
 
 - `notify.record_error/record_success` 增 `key` 形参，委托给 `scheduler`
 - `start_record` 入口在平台分派前做 `scheduler.allow(record_host)` 熔断预检
+- `start_record` 解析成功分支（`anchor_name` 非空）上报 `record_success(record_host)`——half-open 探针依赖本轮结果闭环，探针房间进入长时间录制期间同 host 其余房间不再饿死
 - `check_subprocess` 的录制循环受 `recording_semaphore` 管控
 - `main()` 首轮初始化调度器，`semaphore` / `recording_semaphore` 指向其属性
 
+**线程安全**（2026-08-27 加固）: 配置字段（模式/配置上限/活跃数/错误窗口）由 main 主线程与 `adjust_loop` 守护线程并发读写，`_compute_capacity()` 单次加锁快照全部可变输入、`set_configured_limit()` / `set_dynamic_mode()` 锁内写入（幂等检查与写入原子）；`Lock` 不可重入，所有 setter 在锁释放后再调 `recompute()`，全链路无嵌套持锁。
+
 **配置项**:
 
-| 配置项 | 说明 | 默认值 |
-|--------|------|--------|
-| 最大同时录制数(0为不限制) | 0=不限制（同时兼作并发模式开关：0=动态调速，非0=固定并发） | 0 |
-| 同一时间访问网络的线程数 | 动态模式下为容量下限之一；固定模式下为固定并发限制值 | 3 |
+| 配置项            | 说明                               | 默认值 |
+| -------------- | -------------------------------- | --- |
+| 最大同时录制数(0为不限制) | 0=不限制（同时兼作并发模式开关：0=动态调速，非0=固定并发） | 0   |
+| 同一时间访问网络的线程数   | 动态模式下为容量下限之一；固定模式下为固定并发限制值       | 3   |
 
-**测试**: `tests/test_scheduler.py` 共 15 用例，覆盖信号量调容、熔断器状态机、自适应容量缩放/下限、固定并发模式、按 key 隔离、录制并发软上限等。
+**测试**: `tests/test_scheduler.py` 共 16 用例，覆盖信号量调容、熔断器状态机（含探针租约超时自愈）、自适应容量缩放/下限、固定并发模式、按 key 隔离、录制并发软上限等。
 
 ---
 
@@ -936,6 +952,7 @@ def host_of(url: str) -> str: ...
 | uvicorn[standard] | >=0.51.0  | ASGI 服务器                                          |
 | python-multipart  | >=0.0.32  | 表单/文件上传解析                                         |
 | pydantic          | >=2.13.4  | 请求模型校验                                            |
+|                   |           |                                                   |
 
 > 注 1：Weverse 平台认证由 `src/weverse_auth.py` 通过 requests 直接调用 API 实现，
 >
@@ -1175,13 +1192,14 @@ python web.py
 # - ENTRYPOINT ["python", "main.py"]，EXPOSE 8000（Web 模式用）
 ```
 
-**`.dockerignore` 要点**：
+**`.dockerignore` 要点**（2026-08-28 同步后）：
 
-- 排除平台二进制（`ffmpeg/`、`node/`，容器内 apt 安装）、`config/*.ini`（运行时挂载）、  
-  `typings/`、`build_exe.py`、`gui_legacy.py` 等桌面/构建专用文件；
-- **保留 `i18n/**/*.mo` 编译翻译文件与 `i18n/*.json`、`i18n/*.yaml` 多语言目录** ——  
-  运行时必需（gettext / JSON / YAML 三种翻译目录格式）且 Dockerfile 不会重新编译/生成，  
-  仅排除 `.po` 源文件与编译脚本。
+- 排除平台二进制（`ffmpeg/`、`node/`，容器内 apt 安装）、`config/*.ini`（运行时挂载）、`typings/`、`build_exe.py`、`gui_legacy.py` 等桌面/构建专用文件；
+- **保留 `i18n/**/*.mo` 编译翻译文件与 `i18n/*.json`、`i18n/*.yaml` 多语言目录** ——
+  运行时必需（gettext / JSON / YAML 三种翻译目录格式）且 Dockerfile 不会重新编译/生成，
+  仅排除 `.po` 源文件与编译脚本；
+- 排除本地工具 / AI 助手生成目录（`.mimosa/`、`.qoder/`、`.agents/`、`.pnpm-store/`、`.dsh-validation/`、`.ego-browser-test/`、`.plugin-src/`、`pytest-cache-files-*/` 等，与 `.gitignore` 同源维护）；
+- 排除镜像运行不消费的内容：`uv.lock`（镜像走 pip + requirements.txt）、`scripts/`（维护脚本，运行时链路零引用）、`tests/`、`AGENTS.md` / `README_EN.md` / `CODE_WIKI_EN.md` 等文档、`.coveragerc-concurrency`（CI 专用）。
 
 #### 使用 docker compose (推荐)
 
@@ -1303,21 +1321,30 @@ def _app_root() -> str:
 
 ### 6. GitHub Actions CI 静态验证（`ci.yml`）
 
-工作流文件：`.github/workflows/ci.yml`，在 push 到 main / PR 时运行，确保代码风格、类型安全与功能正确性在合入前通过验证。
+工作流文件：`.github/workflows/ci.yml`，在 push 到 main / PR 时运行，确保代码风格、类型安全与功能正确性在合入前通过验证（2026-08-28 优化后结构如下）。
 
-**路径过滤**：`changes` job 使用 `dorny/paths-filter@v4` 检测变更文件类别，仅当 Python 源码（src/、根目录入口）、测试、`scripts/`、依赖清单或工作流自身变更时才运行下游 job；纯前端（web/）、文档（*.md）、国际化（i18n/）变更不会触发。
+**统一策略**：
 
-**并行 jobs**（均 `needs: changes` 条件门控）：
+- `setup` job 集中声明**共享常量**（Python 版本矩阵 / Node 版本 / black / isort / mypy 固定版本号）并执行路径过滤，常量输出至 job outputs 供各 job 与 `strategy.matrix` 引用（matrix 无法引用 env 上下文），是全工作流的单一事实源；
+- **actions 大版本统一 v7**（`checkout` / `setup-python` / `setup-node` / `upload-artifact`），与 build-release.yml 完全一致；
+- **网络安装重试统一经 `.github/actions/retry` 复合动作**（线性退避 ×3；`command` / `label` / `attempts` / `backoff` 可参数化）——pip / apt 安装共 9 处调用，重试策略只在 action.yml 一处维护，禁止 job 内重新内联重试循环；
+- **apt 强化参数**（对齐 build-release.yml 的 Linux 构建）：`DEBIAN_FRONTEND=noninteractive` + `Acquire::Retries=3` + `--no-install-recommends`；
+- 每个 job 显式 `timeout-minutes`；同分支/PR 新推送 `cancel-in-progress: true` 取消旧运行（快速反馈，与发布流的不可取消策略有意区分）；
+- pip 缓存统一以 `hash(requirements.txt + pyproject.toml)` 为 key（仓库无 lock 文件参与安装）。
+
+**路径过滤**：`setup` job 使用 `dorny/paths-filter@v4` 检测变更文件类别，仅当 Python 源码（src/、根目录入口）、测试、`scripts/`、依赖清单、**`i18n/**`** 或工作流自身变更时才运行下游 job；纯前端（web/）、文档（*.md）变更不触发。**`i18n/**` 是触发条件**——纯翻译变更同样会跑 static job 的 compile_po --check 同步门禁。
+
+**并行 jobs**（均 `needs: setup` 条件门控）：
 
 | Job                  | 运行环境             | 内容                                                                                                                                              |
 | -------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `static`             | py 最新            | `black --check .` + `isort --check .` + `python scripts/check_version.py`（版本号单一事实源校验） + `python scripts/compile_po.py --check`（i18n po/mo 同步校验） |
-| `typecheck`          | py3.14           | 安装 requirements + mypy 后运行 `mypy src/`                                                                                                          |
-| `test`               | py3.14           | `pytest --cov=src --cov-report=term-missing`（全局 `fail_under=50` 门禁）                                                                             |
-| `concurrency-test`   | py3.14           | 并发专项：`COVERAGE_RCFILE=.coveragerc-concurrency` 下跑 `test_concurrency_rate_limit.py` + `test_concurrency.py`（专用配置不设全局阈值，避免与完整 test job 冲突）        |
-| `integration-verify` | py3.14 + Node 24 | apt 安装 ffmpeg；验证 ffmpeg/node 二进制可发现、版本可读，并调用 `check_ffmpeg_installed()` / `check_nodejs_installed()` 验证检测逻辑                                     |
-| `build-verify`       | ubuntu-latest    | PyInstaller 打包 + 冒烟测试（仅 python 类变更触发）                                                                                                           |
-| `ci-summary`         | —                | 汇总以上全部 job 的 required check 状态                                                                                                                  |
+| `static`             | py3.15           | `black --check .` + `isort --check .` + `python scripts/check_version.py`（版本号单一事实源校验） + `python scripts/compile_po.py --check`（i18n po/mo 同步校验，零副作用） |
+| `typecheck`          | py3.14           | 安装 requirements + 固定版 mypy 后运行 `mypy src/`（最低支持版本运行，结论对最老解释器成立）                                                                        |
+| `test`               | py3.14 / py3.15 矩阵 | `pytest --cov=src --cov-report=term-missing`（全局 `fail_under=50` 门禁，`fail-fast: false`）；最低版本上追加 `scripts/check_coverage.py` 逐模块门禁 + coverage.xml 上传 + 可选 Codecov |
+| `concurrency-test`   | py3.14           | 并发专项：`COVERAGE_RCFILE=.coveragerc-concurrency` 下跑 `test_concurrency_rate_limit.py` + `test_concurrency.py` + `test_async_http_lock.py`（专用配置不设全局阈值） |
+| `integration-verify` | py3.14 + Node 24 | apt 装 ffmpeg；验证 ffmpeg/node 二进制可发现，并调 `check_ffmpeg_installed()` / `check_nodejs_installed()` 验证探测逻辑                                                |
+| `build-verify`       | py3.14 打包解释器    | `build_exe.py --smoke --no-runtime --no-zip`（lite 打包 + CLI/Web/GUI 三入口冒烟，Linux 经 `xvfb-run -a`）；发布级完整打包留给 build-release.yml              |
+| `ci-summary`         | —                | 唯一 required check：汇总上游全部 job 结果（skipped 视为通过——路径过滤跳过不会让分支保护永久 pending）                                                          |
 
 ### 7. GitHub Actions 自动构建与发布（`build-release.yml`）
 
@@ -1325,21 +1352,21 @@ def _app_root() -> str:
 
 **触发方式**：
 
-- 手动触发（`workflow_dispatch`）：三平台构建并上传 artifact。
-- 推送 `v*` 标签（如 `v4.0.8`）：构建 + 自动创建 GitHub Release 并附产物（`permissions: contents: write`）。
+- 手动触发（`workflow_dispatch`，可选 `create_release` 输入）：默认仅构建并上传 artifact，勾选后亦创建 Release。
+- 推送 `v*` 标签（如 `v4.0.9.1`）：构建 + 自动创建 GitHub Release 并附产物（`permissions: contents: write`，仅 build / release 相关 job 授予）。
 
-**构建矩阵**：`windows-latest` / `ubuntu-latest` / `macos-latest`，Python 3.14（`fail-fast: false`）。
+**构建矩阵**：`windows-latest` / `ubuntu-latest` / `macos-latest`，Python 3.14（`fail-fast: false`；与 ci.yml build-verify 的打包解释器同值，保证「CI 验证的打包环境 == 实际发布的打包环境」）。
 
 **流程**：
 
-1. Checkout → Setup Python 3.14（pip 缓存）。
-2. 各平台用系统包管理器安装 ffmpeg 供冒烟测试：Windows `choco install ffmpeg`、Linux `apt`（额外装 `xvfb`，GUI 冒烟需虚拟显示）、macOS `brew install ffmpeg`（先 `brew trust aws/tap` 兜底 runner 预置未受信 tap）。
-3. `pip install -r requirements.txt pyinstaller`。
-4. `python build_exe.py --smoke --dual`（Linux 用 `xvfb-run -a` 包裹）：PyInstaller 只跑一次，先产 **lite** zip（不含 ffmpeg/node，运行时自动下载）再下载预构建二进制产 **full** zip（内置运行时）；冒烟测试跑在 lite 版本上。
-5. 上传 artifact（`actions/upload-artifact@v7`，`compression-level: 0` 跳过重复压缩）：lite 直接上传；full（约 300MB）叠加工作流级显式重试（最多 3 次，退避 30s → 60s），应对瞬时网络故障，最后一次失败才令 job 失败。
-6. `release` job（仅 tag 触发）：`actions/download-artifact@v7`（`merge-multiple`）下载全部产物，用 `softprops/action-gh-release@v3` 创建 Release 并附全部 zip，`generate_release_notes: true`。
+1. `prepare` job：用 tomllib 从 pyproject.toml 提取版本号并校验 tag 一致（打错 tag 直接失败），跑 `check_version.py` 确认各消费方动态读取。
+2. `release-create` job：发版路径下**预创建** Release 记录（单例 job，消除多平台 build 并发创建同一 Release 的竞态；不传 files）；手动发版路径在此补建轻量 tag（Release 必须挂在 tag 上）。
+3. build job（矩阵）：各平台以系统包管理器装 ffmpeg 供冒烟——Windows `choco`、Linux `apt`（额外 `xvfb`，GUI 冒烟需虚拟显示）、macOS `brew`（`brew trust aws/tap` 为独立幂等步骤，`HOMEBREW_*` 变量在命令内 export）；**全部网络安装命令经 `.github/actions/retry` 复合动作包装**（线性退避 ×3，系统包管理器退避 15s、pip 10s）；依赖为 `pip install -r requirements.txt` + `pip install ".[build]"`。
+4. `python build_exe.py --smoke --dual`（Linux 用 `xvfb-run -a` 包裹）：PyInstaller 只跑一次，先产 **lite** zip（不含 ffmpeg/node，运行时自动下载）再产 **full** zip（内置运行时，约 300MB）；冒烟测试跑在 lite 版本上。
+5. 产物发布：发版路径（tag / 手动勾选 create_release）由 build job 经 `softprops/action-gh-release@v3` 把 zip **直传 Release**（显式 `tag_name` 与 release-create 指向同一 Release，GitHub 支持同 Release 并发上传不同 asset）；仅构建路径走 `upload-artifact@v7`（`compression-level: 0` 跳过二次压缩，留存 30 天供人工取回）。
+6. `release` job（发版路径）：`gh release download` 拉回已发布附件校验齐全（3 平台 × lite/full = 6 个 zip，缺失即失败不发布残缺 Release），生成 `SHA256SUMS.txt`，最后经 `softprops/action-gh-release@v3` 补传校验和并写发版说明（`generate_release_notes: true`）。
 
-**产物命名**：`DouyinLiveRecorder-v{version}-{os}-{arch}-{lite|full}.zip`（如 `DouyinLiveRecorder-v4.0.8.1-windows-amd64-full.zip`）。
+**产物命名**：`DouyinLiveRecorder-v{version}-{os}-{arch}-{lite|full}.zip`（如 `DouyinLiveRecorder-v4.0.9.1-windows-amd64-full.zip`）。
 
 ### 8. 本地打包步骤
 
@@ -1557,6 +1584,654 @@ python scripts/smoke_test.py -c scripts/smoke_web.json -r smoke_report.html -f h
 ---
 
 ## 更新日志
+
+### v4.0.9.2-dev (2026-08-30) — 停止录制流程运行日志归档（四日志按时间戳改名归档）+ i18n 四语目录补齐（507 → 516 条）+ 仓库元数据同源清单同步（.v2c / .mypy_cache）
+
+**变更摘要**：本条目系统性记录 2026-08-30 会话落地的三项改动。① **新增功能：停止录制流程的运行日志归档**——Web 面板「停止录制」与进程退出全路径（信号 `safe_exit` / 磁盘满 / 未捕获异常 / Web 托盘退出）统一把四个运行日志（`logs/streamget.log`、`logs/PlayURL.log`、`logs/danmaku_monitor.jsonl`、`logs/web_console.log`）按「原名_YYYYMMDD_HHMMSS.扩展名」改名归档：目标冲突追加 `_N` 序号、文件缺失跳过、单文件改名失败仅告警不中断、改名前先 flush+close 对应句柄（Windows 下句柄未关 rename 必抛 WinError 32）；归档后日志写入链路立即恢复，下次录制生成全新同名文件。② **i18n 四语目录补齐**：归档功能引入的 9 条新日志串补入四语目录（507 → 516 条）并重编译 `zh_CN.mo`。③ **仓库元数据同步审计**：九配置文件（`AGENTS.md` / `docker-compose.yaml` / `requirements.txt` / `Dockerfile` / `.gitignore` / `.dockerignore` / `.coveragerc-concurrency` / `pyproject.toml` / `uv.lock`）一致性核对，修复 2 处漂移（`.v2c/` 未纳入本地工具目录同源清单、`.mypy_cache/` 缺失于 `.dockerignore`）。**删除项：无**（本批改动纯增量，未移除任何文件、函数或配置项）。
+
+**一、运行日志归档（新增功能）— `src/log_archive.py`（新增）/ `src/logger.py` / `src/danmaku_monitor.py` / `main.py` / `src/web_api.py`**
+
+- `src/log_archive.py`（**新增文件**）：归档入口 `archive_runtime_logs(*, reopen_streams=True)` 与辅助函数 `_archive_target()`（原名_时间戳.扩展名，`os.path.exists` 探测后 `_1`/`_2` 递增去重）/ `_streams_bound_to()`（识别 `sys.stdout`/`sys.stderr` 中绑定 web_console.log 的句柄）/ `_rebind_web_console()`（重建句柄 + 重定向标准流 + `rebind_console_sink()`）/ `_archive_web_console()`（关闭→改名→重建；未绑定标准流的遗留文件仅改名、绝不劫持当前 stdout）/ `_rename_one()`（单文件归档：缺失跳过、失败告警）；`ARCHIVE_LOG_NAMES` 固定四日志清单；模块级串行锁防「面板停止 × atexit」并发重入；顶层 try/except 兜底——任何意外仅告警返回空列表，绝不中断停止录制流程；双守卫早返回：GUI 父进程（`DLR_GUI_PARENT=1`，不持有录制日志句柄、不得改名录制子进程正在写的日志）与测试进程（`DOUYIN_DISABLE_LOG_ARCHIVE=1`）。
+- `src/logger.py`：新增模块级 `_streamget_sink_id` / `_playurl_sink_id` 跟踪两个录制日志 sink 的 handler id；导入期注册重构为 `_add_streamget_sink()` / `_add_playurl_sink()` 两个 helper（导入期与运行期重建共用同参）；新增公开 `remove_file_sinks()`（loguru `remove()` 先 flush enqueue 队列再关闭文件句柄，保证改名前内容完整落盘；幂等 no-op）与 `add_file_sinks()`（重新注册 sink，loguru `add()` 即创建全新同名文件；GUI 父进程或「是否启用日志文件=否」时不注册）。
+- `src/danmaku_monitor.py`：`DanmakuMonitorHub` 新增 `close_file()`（持 `_file_lock` flush+close+置空引用，半损坏句柄交给 `_write_line` 既有异常恢复路径，下一条事件自动重开）；模块级 `close_monitor_file()`（单例未初始化时 no-op，刻意不经 `get_hub()` 触发建单例）。
+- `main.py`：模块级 `atexit.register(archive_runtime_logs, reopen_streams=False)`，**注册顺序刻意先于 `cleanup_all_ffmpeg_processes` / `close_all_clients_sync`**（atexit 为 LIFO——归档最后执行，把 ffmpeg 清理等收尾日志一并收进归档文件；进程退出场景不重建 sink，下次启动经导入期注册自然重建）；信号 `safe_exit`（CLI Ctrl+C / GUI 停止按钮的 CTRL_BREAK / 控制台关闭）、磁盘满 `sys.exit(-1)`、未捕获异常、Web 托盘退出全部经 atexit 覆盖。
+- `src/web_api.py`：`toggle_recording` 在 `enable=False`（面板「停止录制」，手动停止路径）时立即触发 `archive_runtime_logs(reopen_streams=True)`（进程继续运行，改名后重建 loguru sink 与 web_console 句柄，录制引擎与 Web 服务的日志写入不受影响）；时间戳取停止操作发生时刻；「开始录制」不触发。
+
+**二、测试（新增 1 文件 + 修改 2 文件）— `tests/`**
+
+- 新增 `tests/test_log_archive.py`（14 用例）：四日志改名格式正则锁定（原名_YYYYMMDD_HHMMSS.扩展名）、固定时间戳下目标冲突 `_1`/`_2` 递增且不覆盖既有文件、目录为空全跳过、单文件改名失败（PermissionError 替身模拟句柄占用）不中断整批、`DLR_GUI_PARENT=1` 守卫（不触碰文件与句柄）、`DOUYIN_DISABLE_LOG_ARCHIVE=1` 守卫、`reopen_streams` 双态语义（False 不重建 sink / True 重建）、web_console 绑定句柄轮转（flush+close → 改名 → 重建新句柄 → rebind，`handle.closed` 断言）、未绑定标准流的遗留 web_console 仅改名且不重定向 stdout、hub `close_file` 后下一条事件惰性重开与重复关闭幂等、logger sink remove→add 往返与幂等（importlib.reload 隔离 + `add()` 即建文件断言）、main.py 归档 atexit 注册顺序静态锁（先于两个 cleanup 注册 + `reopen_streams=False`）。
+- `tests/test_web_api.py`：`TestRecordingToggle` 新增 `test_toggle_stop_triggers_log_archive`（enable=False 恰好触发一次且 `reopen_streams=True`；enable=True 不触发）。
+- `tests/conftest.py`：`pytest_configure` 增设 `DOUYIN_DISABLE_LOG_ARCHIVE=1`——测试进程导入 main 会注册归档 atexit，pytest 退出并非「停止录制」事件，防止改名开发者真实 `logs/`（归档专项用例内自行 delenv）。
+
+**三、i18n 四语目录补齐（修改内容）— `i18n/zh_CN/LC_MESSAGES/zh_CN.po` + `zh_CN.mo` / `i18n/en_US.json` / `i18n/en_GB.json` / `i18n/zh_TW.yaml`**
+
+- 四目录各新增 9 条（507 → 516 条，键集保持一致）：归档功能的 9 条新日志串——「运行日志已归档」「运行日志归档失败(忽略)」「日志已归档」「日志归档失败(跳过)」×2、「关闭 web_console 句柄异常(忽略)」「重建 web_console.log 句柄失败」「[弹幕监控]close_file 失败(忽略)」「[弹幕监控]关闭边车文件异常(忽略)」。
+- `zh_CN.po`：新增「日志归档模块（src/log_archive.py / src/danmaku_monitor.py，2026-08-30 新增）」分节（简中恒等翻译风格），头部「更新日期 / PO-Revision-Date」同步；`scripts/compile_po.py` 重编译 `.mo`（517 条含头部，63888 字节），`--check` 字节级同步通过。
+- `en_US.json` / `en_GB.json`：英文译文（两变体同文，涉词无英美拼写差异）；`zh_TW.yaml`：繁体译文按既有语汇转换（日志→日誌、文件→檔案、归档→歸檔、运行日志→執行日誌、句柄→控制代碼），含单引号占位符的条目改用双引号 YAML 标量书写。
+- 验证：`scripts/extract_i18n_strings.py` 复扫缺失 0 条；`tests/test_i18n.py` 34 用例全过（含四目录键集一致 + po/mo 同步）。
+
+**四、仓库元数据同步（修改内容）— `pyproject.toml` / `.coveragerc-concurrency` / `.gitignore` / `.dockerignore` / `AGENTS.md`**
+
+- 审计一致项（无需改动）：`requirements.txt` ≡ `pyproject.toml [project.dependencies]`（20=20 逐条同下界）；`uv.lock` 经 `uv lock --check` 确认同步；Dockerfile（python:3.14-slim-bookworm + Node 24）≡ ci.yml（`python_build=3.14` / `node_version=24`）；版本链 4.0.9.2 与 `scripts/check_version.py` 全过；Docker 镜像额外排除集完整；`.coveragerc-concurrency` omit ≡ pyproject coverage omit。
+- 修复漂移 ×2：① **`.v2c/`**（video2code 插件生成目录，工作区实存）补入全部 9 个同步点——`.gitignore`、`.dockerignore`、pyproject 五处排除列表（black exclude / isort extend_skip / mypy exclude / basedpyright exclude / coverage omit）、`.coveragerc-concurrency` omit、AGENTS.md「dockerignore / gitignore 同源约定」规范清单；② **`.mypy_cache/`** 补入 `.dockerignore`「Python 缓存」小节（原仅 `.gitignore` 有，`COPY . .` 构建上下文会误送）。
+- `AGENTS.md`：项目结构补 `src/log_archive.py` 条目；「关键约定」新增第 8 条「停止录制流程的日志归档（2026-08-30 定稿）」（触发点仅两处 / 命名与去重规则 / 句柄关闭硬约束 / GUI 与测试双守卫 / 回归锁清单）。
+
+**影响范围**：
+
+- 用户可感知：停止录制后 `logs/` 下出现 `streamget_YYYYMMDD_HHMMSS.log` 等归档文件（同秒重复停止自动 `_1` 递增）；原始四日志在下次录制/写日志时自动重建；Web 面板「停止录制」即时归档，CLI Ctrl+C / GUI 停止按钮 / 控制台关闭 / Web 托盘退出在进程退出时归档。
+- 行为不变项：日志内容/格式/目录、loguru 轮转（300 KB）与保留策略、弹幕监控 JSONL 轮转（5 MB）、四语键集一致性、GUI 父进程仅写 gui.log、CLI 模式不产生 web_console.log 等全部保持。
+- 已知边界：GUI 停止录制的 `taskkill /F /T` 硬杀兜底路径进程无机会执行任何 Python 代码（含归档），属结构性限制（CTRL_BREAK 主路径归档正常）；`web_console.log` 仅 Web 后台模式存在，归档后重建空文件承接后续输出。
+
+**验证**（2026-08-30）：
+
+- `pytest` 全量 **806 passed, 2 skipped**（0 警告；本批新增 15 用例：`test_log_archive.py` 14 例 + toggle 归档触发 1 例）。
+- Windows 真实链路黑盒验证：loguru `remove()`（flush+close）→ `os.rename` → `add()` 旧文件内容完整、新同名文件立即重建（印证句柄占用约束下的归档可行性）。
+- 四语运行时查找冒烟：9 条新串在 zh_CN（.mo）/ en_US / en_GB / zh_TW 精确命中。
+- 配置终验：pyproject 五排除列表 / coveragerc omit / 两份 ignore / AGENTS 同源清单程序化断言全过；`black --check`（exclude 正则合法）、`mypy src/` 双平台、`uv lock --check`、`coverage debug config` 全过；`scripts/check_version.py` PASS。
+
+**关联**：
+
+- `AGENTS.md`：「关键约定」第 8 条「停止录制流程的日志归档（2026-08-30 定稿）」+「dockerignore / gitignore 同源约定」清单（含 `.v2c/`）。
+- 回归锁：`tests/test_log_archive.py` + `tests/test_web_api.py::TestRecordingToggle::test_toggle_stop_triggers_log_archive` + `tests/test_i18n.py`（四目录键集 / `compile_po --check`）。
+- 上一版全量快照：v4.0.9.2-dev (2026-08-29)「全量工作树改动总览（按模块分类）」。
+
+### v4.0.9.2-dev (2026-08-29) — GUI 父进程日志句柄隔离：修复 streamget.log 轮转 WinError 32 与录制日志全量丢失
+
+**问题**：GUI 模式下 GUI 进程（`gui.py` 经 `src.web_config → src/__init__ → src.logger` 导入链初始化文件 sink）与录制子进程（`main.py`）同时持有 `logs/streamget.log` 的 loguru 文件 sink 句柄；文件越过 `rotation="300 KB"` 阈值（loguru 按 1000 进制）后，任一方写日志都要先 `os.rename` 轮转改名，对方句柄未关即抛 `PermissionError: [WinError 32]`——轮转永不成功，录制子进程的文件日志自此全量静默丢失（实测：streamget.log 卡在 300031 字节、mtime 停在 08-28 19:19，GUI 面板被 `Logging error in Loguru Handler #2` 刷屏；轮转目标名 `streamget.2026-08-27_*.log` 为 loguru 按文件 ctime 命名，`logs/` 下从未出现，证实轮转从未成功）。仅 GUI 模式触发：CLI / Web 为单进程录制、`gui_legacy.py` 不导入 src，均不受影响。
+
+**修复**（`src/logger.py` / `gui.py` / `tests/test_logger_gui_parent.py` 新增）：
+
+- `src/logger.py`：新增 `GUI_PARENT_ENV = "DLR_GUI_PARENT"` 环境标记与导入期判定——GUI 进程只写**本进程独占**的 `logs/gui.log`（同款轮转/保留策略），绝不创建 `streamget.log` / `PlayURL.log`；录制进程（CLI / Web / GUI 子进程）行为不变。新增公开 helper `child_process_env()`：构建录制子进程启动环境（剔除标记 + 固定 `PYTHONIOENCODING=utf-8`）。
+- `gui.py`：在导入任何 `src` 模块之前设置标记（src.logger 在导入期读标记，设置必须先于导入）；拉起录制核心（main.py / 冻结 CLI exe）的 env 改经 `child_process_env()`。
+- `tests/test_logger_gui_parent.py`（5 用例）：录制进程持有 streamget/PlayURL 不产生 gui.log、GUI 进程仅 gui.log、「是否启用日志文件=否」对 GUI 同样生效、`child_process_env` 剔除标记与 UTF-8 固定、gui.py 标记先于 src 导入 + env 构建走 helper 的静态回归锁。
+- `src/stream.py`：补全 `HuyaGameLiveInfo` TypedDict 的 `bitRate: int` 字段声明并移除 `# type: ignore[arg-type]`（对齐仓库禁用 ignore 约定）——未声明键经 `.get()` 退化为 `object`，新版本 mypy 对 `int(bit_rate)` 报 `call-overload` 且旧 ignore 代码不覆盖；运行时语义零变化（TypedDict 声明无运行时效果，`try/except TypeError, ValueError` 兜底保留），`mypy src/` 全量（38 文件）恢复全绿。
+
+### v4.0.9.2-dev (2026-08-29) — 全量工作树改动总览（按模块分类）：97 文件 / +10659 −3138，覆盖 2026-08-23 ~ 08-29 全部未提交变更
+
+**变更摘要**：本条目为当前**整个未提交工作树**（95 个跟踪文件变更 +10659/−3138，另 2 个未跟踪新文档，合计 97 个文件）的系统性、按模块分类总览，取代 v4.0.9-dev (2026-08-24) 的旧总览条目作为最新全量快照（08-24 之后落地的调度反馈、性能优化、CI 重构、Web 录制控制、画质档位等分散记载于各分条目，本条目按「文件 → 模块 → 改动类型（新增功能/修改内容/删除项）」收敛为一份索引）。条目体系：新增功能主线为①并发调度中枢 `src/scheduler.py`、②Web 面板录制手动控制、③虎牙/斗鱼蓝光细粒度画质档位、④i18n 四语四格式本地化体系、⑤GUI 崩溃可观测与语言菜单；修改主线为 main.py 录制引擎重构（平台分派抽取 + 录制结果反馈 + set 去重）、stream_select 统一候选序列与探针退避、HTTP 层会话复用与 3.14 适配、CI/CD 工作流重构；删除项为旧固定信号量与 `adjust_max_request` 单向压制、轮末无条件成功采样、咪咕过期 `sv=10010` 拼接、build-release 调试残留步骤。
+
+**涉及文件（按模块分类）**：
+
+**一、并发调度与录制引擎核心（新增功能 + 修改内容）— `src/scheduler.py`（新增）/ `main.py` / `src/notify.py` / `src/recorder_status.py`**
+
+- `src/scheduler.py`（**新增文件，442 行**）：`ResizableSemaphore`（可运行时调容信号量，容量允许 0、增容唤醒等待者）/ `PlatformBreaker`（按 host 熔断 closed→open→half-open，探针带 60s 租约自愈防永久熔断）/ `ConcurrencyScheduler`（动态调速默认 min=8/max=128、固定并发双模式、全局错误窗口增量计数、`adjust_loop` 5s 守护循环）/ `host_of`（熔断 key 提取）。取代旧「单个全局 `threading.Semaphore(1)` + 单向错误率压制」模型。
+- `main.py`（+922/−796，本次最大单文件改动）：① 调度接线——`scheduler` 实例化于 `main()` 首轮、`semaphore`/`recording_semaphore` 重绑定为其内部信号量、`set_configured_limit`/`set_recording_limit`/`set_dynamic_mode`/`set_active_count` 每轮热更新；② 平台分派抽取——原约 700 行内联 if/elif 链迁出为 `_resolve_platform_stream()`（语义不变）；③ 录制结果反馈——`check_subprocess` 按退出码 `record_success`/`record_error(host_of)`、快速失败（≤20s）`mark_ffmpeg_reject` 记探针退避、成功轮 `clear_ffmpeg_reject` 撤销、解析成功即上报成功样本、直下路径按下载结果上报；④ Web 录制开关——新增 `recording_enabled` 全局开关 + 7 处中断点（ffmpeg 轮询/直下 chunk/线程入口/失败判定/等待期/拉起前/finally 清理）；⑤ 主循环性能——`url_comments`/`line_list`/`url_line_list` 由 list 改 set（O(N²)→O(1)）、`url_comments.discard` 取代整表重建、`dict.fromkeys` 保序去重；⑥ 其他——`_sync_ssl_disable_platforms`（启动自动追加虎牙/B站至禁用 SSL 平台键）、`_read_language_config` 语言键迁移、房间线程 finally 调 `get_hub().room_stopped`、i18n 主循环热同步。
+- `src/notify.py`（+39/−30）：`record_error`/`record_success` 增 `key` 形参并委托 scheduler（按 key 熔断 + 全局背压）；`adjust_max_request` 改为等待调度器就绪后跑 `adjust_loop`（旧增量/降容逻辑删除）；新增 `remove_room_from_running()`（线程退出兜底清理运行列表）。
+- `src/recorder_status.py`（+20/−2）：状态 JSON 增 `recording_enabled` 字段；新增 `_live_network_capacity()`（控制台显示调度器实时容量，未就绪回退配置值）；裸 `logger.error(e)` 等异常日志补类型与上下文。
+- **删除项**：旧 `adjust_max_request` 的 `threading.Semaphore` 重建逻辑、`check_subprocess` 轮末无条件 `record_success`、main.py 模块级 `threading.Semaphore(1)`。
+
+**二、选源与流地址校验（修改内容）— `src/stream_select.py` / `src/stream.py`**
+
+- `src/stream_select.py`（+260/−131）：① 统一候选序列——HLS/FLV/record_url 三类地址并入单一有序序列逐候选校验（虎牙经 `_FLV_FIRST_PLATFORMS` 反转为 FLV-first），h265 候选构建时剔除，`last_resort` 统一为「过滤后序列末位且无 record_url」；② 探针客户端单轮复用——`select_source_url` 整轮共用一支 `httpx.Client`（finally 关闭），`_validate_stream_url` 增可选 `client` 形参与 `owns_client` 自管语义，UA/Referer/Cookie 改逐请求下发；③ 探针退避——`_probe_backoff_window()` 动态窗口（≥ 主循环周期 + 70s 余量）、新增公开入口 `mark_ffmpeg_reject()`/`clear_ffmpeg_reject()`（对称）；④ `_confirm_get_ok` 增 `headers` 形参（GET 复核与 HEAD 同头）；⑤ `_PROBE_TIMEOUT_SECONDS` 常量化；⑥ `_URL_PATTERN`/`get_quality_code` 十档映射（详见画质条目）；⑦ 三类地址全空/HLS 关闭无回退两处静默路径补告警。
+- `src/stream.py`（+202/−18）：蓝光细粒度档位专项——`QUALITY_MAPPING_BIT`/`QUALITY_LEVEL`/`QUALITY_CODE_TO_ZH` 扩为 10 项、新增 `BD_SUB_TIERS`/`HUYA_FIXED_TIERS`/`HUYA_RATIO_TO_CODE`/`DOUYU_RATE_BY_CODE`/`DOUYU_RATE_TO_CODE`/`DOUYU_RATE_DESC`、`get_quality_index` 子档位折叠到 BD、`get_huya_stream_url` 按 ratio 选档 + 就近降级、`get_douyu_stream_url` rate 重试链（最多回退 2 档）+ `rate` 字段回采真实档位。
+- **删除项**：旧 `DOUYU video_quality_options`/`rate_to_code` 两表、旧「FLV 为 h265 → 立即重试整组 HLS」插入式回退、`sv=10010` 本地拼接（见三）。
+
+**三、平台解析与 JS 签名（修改内容）— `src/spider.py` / `src/javascript/migu.js`（重写）/ `src/platforms/bilibili.py` / `src/platforms/douyu.py`**
+
+- `src/javascript/migu.js`（+159/−74，整体重写）：适配 migu 播放器 v_20260731+ 的 wasm 新接口（导入函数 3→12 个 a..l、导出名重排），加密因子经官网 factor 接口获取（失败回退播放器内置默认），输出带 `ddCalcu`/`sv` 参数的**完整签名地址**。
+- `src/spider.py`（+18/−12）：`_BANDWIDTH_PATTERN`/`_DOUYIN_HEVC_FLV_PATTERN` 提为模块级预编译正则；`get_migu_stream_url` 直接使用 migu.js 输出的完整地址（删除 `sv=10010` 固定拼接）；PEP 758 格式化。
+- `src/platforms/bilibili.py` / `src/platforms/douyu.py`：弹幕颜色解析 `except` 逗号化（PEP 758 机械重排）。
+
+**四、HTTP 与网络层（修改内容）— `src/async_http.py` / `src/sync_http.py` / `src/http_config.py` / `src/ws_client.py` / `src/ttwid.py` / `src/collector.py`**
+
+- `src/async_http.py`（+15/−2）：`close_all_clients_sync` 适配 Python 3.14——`asyncio.get_event_loop()` 无循环时捕获 `RuntimeError` 走引用清理兜底；`async_req` 异常日志带 URL 与异常类型（修复 Windows 空串异常）。
+- `src/sync_http.py`（+21/−2）：`_session()` 经 `threading.local()` 线程级复用 `requests.Session`（约 125 处 `sync_req` 调用点全走此路径，实测单请求 11.9ms→1.47ms）。
+- `src/http_config.py`（+14/−9）：FFmpeg 9.0 起 TLS 证书默认校验——「禁用SSL证书验证的平台」覆盖恢复实际作用，`get_effective_ssl_verify()` 改为 `ssl_verify=True`（http 录制模式）时参与读取。
+- `src/ws_client.py` / `src/ttwid.py` / `src/collector.py`：PEP 758 格式化（弹幕 WS `proxy=None` 直连约定未变）。
+
+**五、配置、日志与工具（修改内容）— `src/config_io.py` / `src/web_config.py` / `src/logger.py` / `src/ffmpeg_install.py` / `src/utils.py`**
+
+- `src/config_io.py`（+17/−2）：`read_config_value` 缺省值写回改为「内存 `StringIO` 完整序列化成功后才落盘」，失败回滚内存态并移除坏键（防 Python 3.14 `InvalidWriteError` 截断配置文件）。
+- `src/web_config.py`（+50/−6）：`update_config_line` 键匹配改大小写不敏感（`_key_line_pattern` 经 `lru_cache(128)` 预编译）；新增 `append_config_line()`（缺键补建，Web 语言写回兜底）；`QUALITY_KEYWORDS` 扩为十档；PEP 758。
+- `src/logger.py`（+35/−3）：`sys.stderr is None` 判空守卫（pythonw/`console=False` 冻结 exe 导入期静默崩溃根治）；新增 `rebind_console_sink()`（Web 后台模式重定向 stderr 后重建控制台 sink）。
+- `src/ffmpeg_install.py`（+8/−8）：蓝奏云 FFmpeg 下载源域名切换 `wweb.lanzouv.com` → `wwasx.lanzout.com`（Origin/Referer/接口与提取密码同步）。
+- `src/utils.py`（+23/−18）：`_EMOJI_PATTERN` 提为模块级预编译（`remove_emojis` 每调用省去约 400 字符模式重编译）。
+
+**六、Web 面板（新增功能 + 修改内容）— `src/web_api.py` / `web.py` / `web/index.html` / `web/app.js` / `web/style.css`**
+
+- `src/web_api.py`（+49）：新增 `POST /api/recording/toggle`（录制全局开关切换）与 `GET/PUT /api/language`（语言查询/热切换：归一化校验 → `update_config_line` 写回、失败降级 `append_config_line` 补建 → `set_language` 热切换）；新增 `RecordingToggle`/`LanguageUpdate` 模型；两端点均在既有 Bearer 认证中间件覆盖内。
+- `web.py`（+15/−2）：引擎线程启动前置 `main.recording_enabled = False`（Web 默认不自动录制）；`_enter_background_mode` 重定向 stderr 后调 `rebind_console_sink()` 重建 loguru 控制台 sink。
+- `web/index.html`（+54/−41）：新增「录制控制」区（状态双子 span + 开始/停止按钮）与顶栏语言选择器；`room-quality` 下拉新增蓝光30M/20M/8M/4M 四档；全量元素补 `data-i18n`/`data-i18n-placeholder` 标注。
+- `web/app.js`（+323/−45）：新增前端 i18n 字典 `I18N`（约 230 行，四语各 ~95 键）与 `t()`/`applyTranslations()`/`initLanguage()`（localStorage 记忆 + 后端同步）；新增 `renderRecordingControl()`（按钮互斥 + 引擎存活联动）与 `toggleRecording()`（POST toggle + 状态回拉）；既有硬编码中文文案全部改 `t()` 调用。
+- `web/style.css`（+41/−1）：录制控制区样式（主色开始/红色停止/禁用态）。
+
+**七、GUI（新增功能 + 修改内容）— `gui.py`（+173/−7）**
+
+- 崩溃可观测：新增 `_install_crash_sink()`（`sys.excepthook` + `threading.excepthook` 落盘到临时目录并尽力弹窗，根治 pythonw/冻结 exe 静默崩溃无窗口无报错）、`_bootstrap_error_sink()`（`main()` 顶层兜底）与 `_bootstrap_crash_reported` 防双份上报标记。
+- 语言菜单：侧边栏新增「语言 Language」`CTkOptionMenu`，`_on_language_change()` 即时 `set_language()` 热切换并 `update_config_line` 写回 config.ini；启动时按 config → 系统语言解析初始化。
+- UI 回调异常由 `traceback.print_exc()`（`sys.stderr is None` 时二次崩溃）改为程序内日志。
+
+**八、i18n 本地化体系（新增功能 + 修改内容）— `i18n.py`（重写）/ `i18n/en_US.json`（新增）/ `i18n/en_GB.json`（新增）/ `i18n/zh_TW.yaml`（新增）/ `i18n/zh_CN.po|.mo` / `scripts/extract_i18n_strings.py`（新增）/ `scripts/compile_po.py`**
+
+- `i18n.py`（+270/−31）：重写为多格式引擎——按语言依次探测 gettext `.mo` → `<lang>.json` → `<lang>.yaml`；新增 `resolve_language()`（空→系统语言→en_US 回退统一解析）、`detect_system_language()`（环境变量 → Windows `GetUserDefaultUILanguage` 平台门控 → POSIX locale，C/POSIX 过滤）、`set_language()` 运行期热切换、`normalize_language()`/`is_recognized_language()`/`has_catalog()` 等九个公开函数；四语目录键集强制一致（test_i18n 锁定）。
+- 翻译目录：新增 `i18n/en_US.json`、`i18n/en_GB.json`（美式/英式拼写分流）、`i18n/zh_TW.yaml`；`zh_CN.po` 重编译 `.mo`，四目录现各 **496 条**（288 → 492 → 496 三轮补全）；`.mo` 与 `.po` 字节级同步（CI `compile_po --check` 门禁）。
+- 新增 `scripts/extract_i18n_strings.py`（166 行）：AST 扫描 print 常量串 + logger f-string 模板底稿，与四语目录比对输出缺失清单（f-string 归一化：丢格式/转换符、双引号转单引号、纯占位符不收录）。
+- `scripts/compile_po.py`：纯 Python po→mo 编译修正（此前自身语法错误致 `.mo` 从未落盘）；`scripts/check_coverage.py` 微调。
+
+**九、构建 / CI / 依赖 / 仓库元数据（修改内容 + 新增）— `pyproject.toml` / `requirements.txt` / `uv.lock` / `Dockerfile` / `docker-compose.yaml` / `build_exe.py` / `.github/*` / `.coveragerc-concurrency`（新增）/ `.dockerignore` / `.gitignore`**
+
+- `pyproject.toml`：版本 `4.0.8.3` → `4.0.9.2`；`requires-python` `>=3.10` → `>=3.14`；classifiers 收敛至 3.14；依赖新增 `PyYAML>=6.0.3`；`[tool.black] target-version=['py314']`、`[tool.mypy] python_version=3.14`、`[tool.basedpyright] pythonVersion=3.14`；pytest 新增 `filterwarnings`（starlette testclient 弃用提示忽略）。
+- `requirements.txt`：新增 `PyYAML>=6.0.3`（与 pyproject 下界一致）；弹幕依赖注释路径订正（`src/danmaku/` → `src/` 实际布局）。
+- `uv.lock`：随 3.14 基线重锁（净 −963 行；镜像/CI 经 requirements.txt 走 pip、不消费它）；随版本号提升经 `uv lock` 同步根包版本字段（`4.0.9` → `4.0.9.2`，`uv lock --check` 通过）。
+- `Dockerfile`：基础镜像 `python:3.13-slim` → `python:3.14-slim`；Node.js `setup_22.x` → `setup_24.x`（24 LTS，实测全部 JS 签名脚本 + migu.js 重写版通过）。
+- `docker-compose.yaml`：版本示例注释同步 4.0.9.2。
+- `build_exe.py`：PEP 758 格式化（打包冒烟判定语义未变）。
+- `.github/workflows/ci.yml`：重构为 setup + static/typecheck/test/concurrency-test/integration-verify/build-verify/ci-summary 拓扑（每 job 显式 timeout、ci-summary 唯一 required check）；actions 升 v7（checkout/setup-python/setup-node/upload-artifact）；`python_min/python_latest/python_build=3.14`、`python_matrix=["3.13","3.14"]`、mypy 2.3.0 / black 26.5.1 / isort 8.0.1 固定版本；paths-filter 增 `i18n/**` 触发。注意：3.13 矩阵档与全仓 PEP 758 无括号语法在收集期冲突（Python 3.13 不支持 `except A, B:`），提交前需将矩阵收敛为 `["3.14"]`。
+- `.github/workflows/build-release.yml`：`python_build` 3.12→3.14；网络安装（choco/apt/brew/pip）全部收敛到 retry 复合动作；macOS tap 信任独立步骤；删除尾部「Debug inputs」残留步骤。
+- 新增 `.github/actions/retry/action.yml`（线性退避 ×3 复合动作，ci.yml 9 处 + build-release.yml 4 处共用）；新增 `.github/ISSUE_TEMPLATE/`（bug/feature/question 中英六模板）、`.github/PULL_REQUEST_TEMPLATE.md`、`.github/workflows/issue-translator.yml`（议题自动翻译）。
+- 新增 `.coveragerc-concurrency`（并发测试专用覆盖率配置，CI 经 `COVERAGE_RCFILE` 引用）；`.dockerignore`/`.gitignore` 同源扩充（本地工具目录、`uv.lock`、`scripts/`、`AGENTS.md`、`*.isorted` 等）。
+- **删除项**：两 workflow 内 13 处内联 `for i in 1 2 3` 重试循环、build-release.yml 调试步骤。
+
+**十、测试（新增 4 文件 + 修改 30 文件）— `tests/`**
+
+- 新增：`tests/test_scheduler.py`（192 行，16 用例：容量自适应/双模式切换/`ResizableSemaphore` 调容/熔断状态机与探针租约）、`tests/test_record_failure_feedback.py`（311 行，成功/快速失败/慢速失败/缺 `-i` 容错/停止中断不采样/容量显示回退）、`tests/test_quality_tiers.py`（270 行，29 用例：子档位映射/索引折叠/虎牙就近降级/斗鱼重试链）、`tests/test_logger_console_sink.py`（72 行：stderr 判空 + sink 重建）。
+- 修改（代表）：`tests/test_stream_select.py`（+215：统一候选序列/末位放行/退避跨轮命中/非白名单无操作）、`tests/test_i18n.py`（+234：四目录一致性/平台门控/C-POSIX 过滤/monkeypatch 规约化）、`tests/test_config_io_readonly.py`（+134：StringIO 预序列化/坏键回滚）、`tests/test_web_api.py`（+133：语言端点/录制开关端点）、`tests/test_spider_platform.py`、`tests/test_main_fixes.py`、`tests/test_concurrency.py`（锁类型断言同步）等。
+- 全套件当前状态：`pytest` **786 passed, 2 skipped**（`tests/test_twitch_live_collector.py` 因沙箱回收站护栏需隔离运行，属环境限制非回归）。
+
+**十一、文档与审查产物（新增 + 修改）— `AGENTS.md` / `README.md` / `CODE_WIKI.md` / `CODE_WIKI_EN.md`（新增）/ `README_EN.md`（新增）/ `PERF_REVIEW_2026-08-28.md`（未跟踪）**
+
+- `AGENTS.md`（+270）：沉淀「并发与线程模型」（调度中枢/录制结果反馈/锁约定）与「已知坑」十余条防回归约定（弹幕 `proxy=None`、探针容错语义、虎牙退避与 FLV-first、UA 双端一致、PEP 758、3.14 破坏性变更、i18n 多格式、configparser 分隔符等）。
+- `README.md`（+303）：3.14 基线、i18n、Web 录制控制等用户文档更新；新增 `README_EN.md` 英文版、`CODE_WIKI_EN.md` 英文架构文档（与本文档结构镜像）。
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`：更新日志自 2026-08-23 起新增十余条分功能条目 + 本总览条目（中英同步）。
+- `PERF_REVIEW_2026-08-28.md`（未跟踪，工作树本地文件）：P1~P5 性能优化的完整审查报告（含一次误判及其回滚记录），结论已沉淀至 AGENTS.md 与 2026-08-28 性能条目。
+- 勘误：早前「Web 面板录制手动控制」条目提及的 `docs/web-recording-control-changelog.md` 与 `docs/security-triage-2026-08-29.md` 未保留在当前工作树中，实际文件清单以本总览为准。
+
+**改动说明**：
+
+- **改动类型的完整口径**：新增功能（scheduler、Web 录制控制、画质细档位、i18n 体系、GUI 崩溃兜底/语言菜单、retry 复合动作、社区模板、三份英文/双语文档、4 个新测试文件）；修改内容（main.py 引擎重构、stream_select 选源、HTTP 层复用与 3.14 适配、CI 拓扑、Docker 基线、pyproject/requirements）；删除项（旧信号量重建与单向压制、轮末无条件成功采样、斗鱼旧档位表、`sv=10010` 拼接、CI 内联重试与调试步骤、`language(zh_cn/en)` 旧键语义）。
+- **三条主线互相独立又彼此衔接**：并发调度（谁允许发起网络请求）→ 录制反馈（结果回灌熔断统计）→ 探针退避（坏线路短期拉黑）；画质档位（选什么档）→ 统一候选序列（按什么顺序试）→ 探针客户端复用（怎么试更省）；i18n 后端（四格式目录 + 热切换）→ Web 前端字典（界面文案）→ GUI 菜单（入口）。
+- **Python 3.14 迁移贯穿全部模块**：`asyncio.get_event_loop` RuntimeError 兜底、`configparser.InvalidWriteError` 预序列化防御、PEP 758 全仓格式化（black py314 强制风格，非语法回归）、`ctypes.WinDLL` 平台门控。
+- 本总览与分条目互补：分条目讲「为什么、怎么做」，本条目讲「改了哪些文件、归在哪个模块」；文件行号以分条目记载为准（本条目不重复）。
+
+**影响范围**：
+
+- 用户可感知：Web 面板默认不自动录制（需点「开始录制」）；界面/控制台支持四语热切换；虎牙/斗鱼可选蓝光细档位并自动降级；80+ 房间高并发下排队延迟与错误放大显著缓解；pythonw/冻结 GUI 崩溃可观测。
+- 行为不变项：CLI/GUI 直跑录制流程、弹幕 `proxy=None` 直连、探针容错（重试一次再定罪/末位放行）、UA 双端一字不差、斗鱼 HLS-first/虎牙 FLV-first 等既有约定全部保持。
+- 部署面：Docker 镜像基线 3.14 + Node 24；打包解释器与 CI 验证环境同值（3.14）；新增 `PyYAML` 运行时依赖（缺失仅损 zh_TW.yaml 格式）。
+
+**验证**（2026-08-29 全量复查）：
+
+- `pytest` 全量 **786 passed, 2 skipped**（0 失败）；`compileall`（venv Python 3.14.7）main/gui/web/i18n/build_exe/src/scripts 全过。
+- `black --check --line-length 120 --target-version py314` 与 `isort --check-only --profile black --line-length 120`（101 文件）全绿。
+- `mypy src/` + `mypy --platform linux src/`：各存 1 error（`src/stream.py:609` 预存 `call-overload`，`# type: ignore[arg-type]` 错误码错位——**阻塞 CI typecheck，提交前需修复**）。
+- `basedpyright tests/`：5 errors（`tests/test_quality_tiers.py` 5 处 `mock.await_args` Optional 成员访问——**阻塞本地类型门禁，提交前需修复**）。
+- i18n：`scripts/extract_i18n_strings.py` 报 11 条新增运行时串待收录（不影响功能，原文回退）；四目录键集一致、`.po/.mo` 字节级同步通过。
+- 已知待办（提交前）：ci.yml 测试矩阵 3.13 档因 PEP 758 语法在收集期失败，需收敛为 `["3.14"]`；`check_subprocess` 的 `recording_semaphore.acquire()` 时序（Popen 之后才获取）使「最大同时录制数」上限未按预期约束进程创建，需将 acquire 前移。
+
+**关联**：
+
+- 分功能详述条目：v4.0.9-dev (2026-08-24)「高并发多平台录制调度与资源管理优化」「四语本地化目录统一」「CI mypy 双错误修复」；v4.0.9.1-dev (2026-08-27)「录制结果反馈调度器 + 探针退避」「代码审查修复（熔断探针租约自愈 + 调度成功采样）」「i18n 本地化系统修复」；v4.0.9.1-dev (2026-08-28)「性能审查优化落地（P1~P5）」「CI 工作流优化与网络安装重试收敛」；v4.0.9.1-dev (2026-08-29)「Web 面板录制手动控制」「虎牙/斗鱼画质档位专项」。
+- `AGENTS.md`：本批改动沉淀的全部防回归约定（并发与线程模型 / 录制结果反馈约定 / 已知坑）。
+- v4.0.9-dev (2026-08-24)「本次改动总览（按模块分类）」：上一版全量快照（覆盖至 08-24），由本条目取代。
+
+### v4.0.9.2-dev (2026-08-29) — 虎牙/斗鱼画质档位专项（细粒度蓝光档位枚举 + 用户选档录制 + 不可用降级回退 + 全平台兼容）
+
+**变更摘要**：本条目系统性记录 2026-08-29 会话落地的「虎牙/斗鱼直播画质档位专项」。基于 `huya.com/chuhe`（六档：流畅/超清/蓝光4M/蓝光8M/蓝光20M/蓝光30M）与 `douyu.com/3168536`（五档：高清/超清/蓝光4M/蓝光8M/原画）的 ffprobe 实测参数，补全蓝光子档位（蓝光4M/8M/20M/30M）的枚举与中文标识，打通「用户录制前选择档位 → 按所选档位拉流录制」全链路，并对档位不可用/被限制访问场景提供清晰错误提示与就近降级回退策略，且不改变抖音/TikTok/B站/快手等按索引选档平台的既有语义。① **画质代码层扩展**：`QUALITY_LEVEL`/`QUALITY_MAPPING_BIT`/`QUALITY_CODE_TO_ZH` 由 6 项基础集扩展为 10 项（含 `BD30`/`BD20`/`BD8`/`BD4`），新增 `BD_SUB_TIERS` 冻结集合；`get_quality_index` 将蓝光子档位折叠到 `BD` 槽位，保持数字输入 0–5 选档语义不变；② **虎牙选档逻辑**：新增 `HUYA_FIXED_TIERS`/`HUYA_RATIO_TO_CODE`，`ratio`=码率上限(kbps)拼于 FLV/HLS URL 的 query 选档，`exsphd` 档位表优先、缺失时按 `gameLiveInfo.bitRate` 推导可用档，请求档不可用则就近向下降级、无更低档按原画拉流；③ **斗鱼选档逻辑**：新增 `DOUYU_RATE_BY_CODE`/`DOUYU_RATE_TO_CODE`/`DOUYU_RATE_DESC`，按 `rate` 映射拉流，请求档被限制（如登录态原画）时按全序链回退更低档重试（最多 2 档），服务端就近钳制的真实档位经 `rate` 字段回采；④ **中文映射与接入点**：`stream_select.get_quality_code`、`web_config.QUALITY_KEYWORDS`、main.py 画质白名单、`web/index.html` 下拉选项同步新增蓝光细档位；⑤ **测试**：新增 `tests/test_quality_tiers.py`（3 类 29 例）覆盖子档位映射/索引折叠/虎牙就近降级/斗鱼重试链，`tests/test_stream.py` 常量一致性断言改为超集语义并补 `test_bd_sub_tier_level_order`。
+
+**涉及文件（按模块分类）**：
+
+**一、画质代码与档位表（新增功能 — 枚举/标识/降级判定）— `src/stream.py`**
+
+- 模块顶部新增 `from loguru import logger`（选档降级日志用）。
+- `QUALITY_MAPPING_BIT`（L203）：在基础 6 项上追加 `BD30:30000`/`BD20:20000`/`BD8:8000`/`BD4:4000`（码率上限 kbps）。
+- `QUALITY_LEVEL`（L214）：扩展为 `OD/BD(0) > BD30(1) > BD20(2) > BD8(3) > BD4(4) > UHD(5) > HD(6) > SD(7) > LD(8)`，数值越大画质越低，供 `is_downgrade` 判定降级方向。
+- `QUALITY_CODE_TO_ZH`（L222）：追加 `BD30→蓝光30M`/`BD20→蓝光20M`/`BD8→蓝光8M`/`BD4→蓝光4M`。
+- `BD_SUB_TIERS`（L232）：`frozenset({"BD30","BD20","BD8","BD4"})`，蓝光子档位集合（不参与通用索引映射）。
+- 注释块补实测数据（L236-247）：虎牙 chuhe 房间 `bitRate=30000` 下各 ratio 实测分辨率/帧率（原画 2560×1440@60fps、蓝光30M/20M/8M 均 1920×1080@60fps、蓝光4M 1920×1080@30fps、超清 1280×720@30fps、流畅 800×450@24fps）。
+- `HUYA_FIXED_TIERS`（L248）：`(("BD30",30000),("BD20",20000),("BD8",8000),("BD4",4000))`；`HUYA_RATIO_TO_CODE`（L250）：ratio 字符串→代码回采表。
+- 斗鱼档位表（L268-293）：`DOUYU_RATE_BY_CODE`（请求代码→rate，含 `BD30/BD20→8200`、`BD8→8200`、`BD4→4000`、`UHD→3`、`HD→2`、`SD/LD→1`、`OD/BD→0`）、`DOUYU_RATE_TO_CODE`（下发 rate→代码回采）、`DOUYU_RATE_DESC`（全序降级链 `"8200","4000","3","2","1"`）。注释块补 3168536 房间实测 rate 钳制行为（请求 8200 房间无此档时服务端钳制到下发 rate=4）。
+- `get_quality_index`（L335）：蓝光子档位折叠到 `BD` 槽位（`if quality_str in BD_SUB_TIERS: quality_str = "BD"`），保持抖音/TikTok 等按索引选档平台的数字输入 0–5 语义不变。
+
+**二、虎牙选档实现（修改内容 — 细粒度档位 + 就近降级）— `src/stream.py::get_huya_stream_url`**
+
+- 解析 `gameLiveInfo.bitRate` 为 `max_ratio`（含 `except TypeError, ValueError` 容错——py314 PEP 758 合法形式）；从 `sFlvAntiCode` 的 `exsphd` 解析可用 ratio 集合（L~607-617）。
+- 请求档在 `BD_SUB_TIERS` 时（L~627）：取 `HUYA_FIXED_TIERS` 固定 `target_ratio`；`exsphd` 集合优先、缺失按 `bitRate` 推导可用 ratio 集合；`target_ratio` 可用则直接拉流，否则取可用集合中 `< target` 的最大 ratio 就近降级并 `logger.warning` 提示（含请求档/房间最高码率/实际降级档），无任何更低档则 `actual_quality="OD"` 按原画拉流并告警；`available_qualities` 按统一档位序输出供展示。
+
+**三、斗鱼选档实现（修改内容 — rate 映射 + 被限制降级重试链）— `src/stream.py::get_douyu_stream_url`**
+
+- 原 `video_quality_options`/`rate_to_code` 两表删除，改走 `DOUYU_RATE_BY_CODE`（L~756）；`BD30`/`BD20` 无对应档时按最高蓝光档（蓝光8M, `rate=8200`）请求并 `logger.info` 说明。
+- 降级链（L~765）：按 `order = ["0", *DOUYU_RATE_DESC]` 全序，取请求档及最多 2 个更低档依次 `get_douyu_stream_data` 重试；某档 `error==0` 且有 `rtmp_live` 即成功（非首档时 `logger.warning` 提示降级）；全部失败返回 `is_live=True` 但无流地址（保持既有契约交上层告警重试），并 `logger.error` 汇总尝试过的 rate 序列。
+- `actual_quality` 改经 `DOUYU_RATE_TO_CODE.get(actual_rate, ...)` 回采服务端真实下发档（`rate` 字段反映就近钳制，如 8200→4→BD4）。
+
+**四、中文名映射与配置/接入白名单（修改内容）**
+
+- `src/stream_select.py::get_quality_code`（L57）：`quality_zh_to_en` 扩展为 10 项，新增 `蓝光30M/20M/8M/4M → BD30/BD20/BD8/BD4`；未知画质仍回退 `OD`。
+- `src/web_config.py::QUALITY_KEYWORDS`（L21）：元组由 6 项扩展为 10 项（含蓝光细档位），与 main.py 白名单对齐。
+- `main.py`（L2955）：单条 URL 配置解析的画质白名单由 6 项扩展为 10 项，非法值回退「原画」（其余解析逻辑不变）。
+
+**五、Web 面板下拉选项（修改内容）— `web/index.html`**
+
+- `room-quality` 下拉新增 `蓝光30M`/`蓝光20M`/`蓝光8M`/`蓝光4M` 四个 `<option>`（紧邻「蓝光」之后），默认项与既有选项顺序保持；选项 value 即中文档位名，`main.py` 经 `get_quality_code` 映射为内部代码，链路打通无需改 `web/app.js` 取值逻辑。
+
+**六、测试（新增 + 修改）**
+
+- `tests/test_quality_tiers.py`（**新增文件，270 行**）：3 类 29 例——`TestGetQualityCodeSubTiers`（子档位中文名映射/旧名不变/未知回退 OD）、`TestGetQualityIndexSubTiers`（子档位折叠到 BD/数字语义不变）、`TestHuyaSubTiers`（可用档拼 ratio/不可用就近降级/exsphd 驱动降级/低码率房间降级到最低可用/无更低档回原画/未知容量直接请求/OD 不变/旧 UHD-exsphd 标签兼容）、`TestDouyuSubTiers`（BD4 rate 与回采/BD8 被服务端钳制/BD30·20 折叠到 BD8/OD 成功单次调用/OD 受限降级重试/全档失败返回无地址/旧 OD-rate 映射不变）。全程 monkeypatch（无 `patch.dict(os.environ)`）、经 `import main` 打破循环导入——符合 AGENTS.md 测试编写强制约定。
+- `tests/test_stream.py`：`test_quality_mapping_keys_match_level_keys`/`test_quality_mapping_keys_match_bit_keys`/`test_quality_code_to_zh_keys_match_mapping_keys` 由「集合相等」改为「基础集 ⊆ 扩展集 且 `BD_SUB_TIERS` == 扩展集 − 基础集」；新增 `test_bd_sub_tier_level_order`（等级序单调性 + `is_downgrade` 方向断言）。
+
+**改动说明**：
+
+- **蓝光子档位不污染通用索引**：抖音/TikTok 等按数字 0–5 选档平台仍只识别 OD/BD/UHD/HD/SD/LD；虎牙/斗鱼走各自的专属 `HUYA_FIXED_TIERS`/`DOUYU_RATE_BY_CODE` 表，蓝光子档位仅在两平台生效。`get_quality_index` 的折叠保证「抖音请求蓝光4M」退化为「蓝光」而非错位。
+- **虎牙 ratio 即码率上限**：实测确认 ratio 拼于 FLV/HLS URL query 选档、各 CDN 线路共享同一防盗链参数、流地址路径不变（与历史 `sFlvAntiCode` 解析行为一致）。`exsphd` 优先、`bitRate` 兜底的可用档推导，使房间未开播/无 exsphd 时仍按真实最高码率正确降级，避免「请求 30M 但房间仅 4M 却强行拼 30000」导致 403。
+- **斗鱼服务端自带就近钳制是主降级路径、本地重试链是补充**：斗鱼请求不存在的档位多数被服务端静默钳制到更低档（`rate` 字段回采），仅「原画需登录被拒」等少数场景返回 error——此时本地按 `DOUYU_RATE_DESC` 全序回退更低档重试（最多 2 档），覆盖登录态/限流等限制性失败。
+- **降级语义对齐 `QUALITY_LEVEL`**：`is_downgrade(actual, requested)` 按等级数值方向判定（如 `BD8`(3) > `BD4`(4) 为真降级），`test_bd_sub_tier_level_order` 锁死该序，防止后续维护者改错等级导致「假降级/假升级」误判。
+
+**影响范围**：
+
+- 虎牙录制：用户可在 Web 面板/URL 配置选择流畅~蓝光30M 任一档位，按所选档拉流；房间码率不足时就近降级并明确提示（日志含请求档/房间上限/实际档），无更低档自动回原画，链路不中断。
+- 斗鱼录制：用户可选高清/超清/蓝光4M/蓝光8M/原画（斗鱼无 20M/30M，选这两项按蓝光8M 拉流）；受限档位自动重试更低档，`rate` 回采真实档位写入结果。
+- 抖音/TikTok/B站/快手/网易CC/YY 等：画质选择语义与改动前完全一致（子档位折叠到 BD、索引映射未变），不受本次改动影响。
+- `get_huya_stream_url`/`get_douyu_stream_url` 返回值契约不变（`is_live`/`anchor_name`/`flv_url`/`m3u8_url`/`actual_quality` 字段齐备），上层 `select_source_url`/探针/调度逻辑无需改动。
+
+**验证**：
+
+- `py_compile`（venv Python 3.14）`src/stream.py`/`src/stream_select.py`/`src/web_config.py`/`main.py` 全过。
+- `pytest` 画质专项：`tests/test_quality_tiers.py` **29 passed**；`tests/test_stream.py` 画质相关类 + `test_bd_sub_tier_level_order` 全过；`tests/test_stream_select.py` 中文映射用例通过。
+- 全量 `pytest` 门禁 **784 passed, 2 skipped**；完整套件中 `tests/test_srt_timeline_anchor.py` 2 例偶发失败为沙箱 safe-delete 配额护栏（`OSError SAFE_DELETE_BULK_CONFIRM_REQUIRED`）误拦，隔离运行 4 passed 全过——与 AGENTS.md 记载的 harness 行为一致，非代码回归。
+- `black --check`/`isort --check-only`（line-length 120, target py314）改动文件通过；`mypy src/`/`basedpyright` 本次新增路径 0 issue（既有 `src/stream.py:609` 预存项与上次一致，非本次引入）。
+- 真机实测：虎牙 chuhe（bitRate=30000）ffprobe 采样确认七档（含原画）分辨率/帧率/码率与 `HUYA_FIXED_TIERS` 一致；斗鱼 3168536 确认 rate 钳制与回采行为（实测 rate=8200 房间下发 4→_4000.flv）。
+
+**关联**：
+
+- `src/stream_select.py` 选源/探针（2026-08-28 条目）：虎牙 FLV-first、退避窗口对齐主循环——本特性在虎牙选档成功后交其选源，链路衔接。
+- `AGENTS.md` 防回归：三条约定已落地，见「已知坑（避免回归）」——「蓝光子档位（蓝光4M/8M/20M/30M）必须折叠到 BD 索引，不得塞进通用 `QUALITY_MAPPING`」「虎牙选档 ratio 按房间码率上限推导，exsphd 优先、bitRate 兜底，不可用时就近降级或回原画」「斗鱼本地重试链只补强服务端 rate 钳制，不得替代 HLS 候选与全局退避」。
+- v4.0.9.2-dev (2026-08-29)「Web 面板录制手动控制」——本特性新增的 `web/index.html` 档位选项即在该面板的「录制控制」区同一表单内。
+
+### v4.0.9.2-dev (2026-08-29) — Web 面板录制手动控制（全局开关 + 7 处中断点 + 开始/停止按钮）+ 双轮审查修复 + 端到端冒烟与提交门禁分诊
+
+**变更摘要**：本条目系统性记录 2026-08-29 会话落地的「移除 Web 启动自动录制、改为用户手动控制」特性及其配套验证。① **特性本体**：新增全局开关 `main.recording_enabled`（默认 True，CLI/GUI 直跑不受影响）+ `main.py` 录制主链 7 处中断点 + `POST /api/recording/toggle` 端点 + 前端「开始/停止录制」按钮与 2s 轮询状态同步，Web 面板默认不自动录制；② **独立代码审查**：7 个中断点完整性、进程回收、错误样本隔离、并发安全、认证一致性全部确认，修复 3 处缺陷（含 1 个 P1 前端状态标签选择器缺陷）；③ **端到端冒烟**：真实面板（后台模式）启动 → 开始录制 → 停止录制 → 优雅退出全流程通过，`pytest` 全量 **786 passed, 2 skipped** 复跑一致；④ **提交门禁分诊**：git 提交被 Mimosa L3 门禁按未修复 high 硬拦，完成官方深度扫描（封印 `sha256:5250cdc7…`）+ 44 条告警逐条分诊，结论全部为预存误报/上游模式且无一处在本次特性代码上，分诊报告落盘待维护者放行。
+
+**涉及文件（按模块分类）**：
+
+**一、录制主链全局开关 — `main.py`**
+
+- 新增模块级 `recording_enabled: bool = True`（L210）；7 处中断点注入：直下路径 ffmpeg 轮询（L648，chunk 级中断）、`check_subprocess` 轮询（L743，命中即分级优雅终止 ffmpeg：stdin 写 'q' → terminate → kill，30s 内三级升级且每级 wait）、`start_record` 入口守卫（L1581，早返回不进入录制循环）、直下路径失败判定排除（L2102，停止中断不计失败样本）、房间主循环等待期检查（L2452）、`main()` 主循环拉起新线程前（L3038，重新开启后按配置再次拉起）、线程退出 finally 清理（L3057 调 `remove_room_from_running`，兜底覆盖停止与异常退出两条路径）。审查修复：L650 直下中断消息「或请求停止」统一为「或停止录制」。
+
+**二、运行列表清理 — `src/notify.py`**
+
+- 新增 `remove_room_from_running(record_url)`（L153）：线程退出时从 `running_list` 幂等移除（成员检查前置、仅在真正移除时递减 `monitoring`、与 `clear_record_info` 共用 `record_state_lock`），保证「停止录制」后重新开始时房间能再次拉起。
+
+**三、Web API 与状态暴露 — `src/web_api.py` + `src/recorder_status.py`**
+
+- `web_api.py` 新增 `POST /api/recording/toggle`（L249-258）：请求体 `{"enable": bool}`，切换 `main.recording_enabled` 并回显 `{"ok": true, "recording_enabled": ...}`；处于全局认证中间件覆盖内（放行名单仅登录与静态资源），与其他写端点认证模式一致。
+- `recorder_status.py` 状态 JSON 追加 `"recording_enabled": main.recording_enabled`（L109）：前端页面刷新/重连后经 2s 轮询恢复按钮真实态（与 `engine_alive` 正交）。
+
+**四、Web 面板入口 — `web.py`**
+
+- 引擎线程启动**前**置 `main.recording_enabled = False`（L188-189，先置位再 `start()` 消除启动竞态）：面板默认不自动录制，配置热加载/调度器/弹幕监控照常运行，等待用户手动触发。
+
+**五、前端 — `web/index.html` + `web/app.js` + `web/style.css`**
+
+- `index.html`（L39-46）新增「录制控制」区：状态指示（`录制运行中`/`录制已停止` 双子 span + `hidden` 切换）+ 开始/停止按钮，文案走 `data-i18n` 静态翻译（语言切换即时生效）。
+- `app.js` 新增 `renderRecordingControl`（按钮互斥启用/禁用、`engine_alive` 联动、状态标签切换）与 `toggleRecording`（POST toggle → 成功 toast → 状态回拉独立 try/catch，失败静默交由 2s 轮询同步，勿误报「操作失败」）；`I18N` 字典新增 6 键 × 4 语言（`recording.state.on/off`、`recording.start/stop`、`toast.recordingStarted/Stopped`，zh_CN/en_US/en_GB/zh_TW 齐全）。审查修复（P1）：状态标签查询原用 `#recording-state` ID 选择器而容器实为 `class="recording-state"`，标签永不切换——改为 class 选择器并补注释防回归。
+- `style.css`（L248-275）新增控制区样式：主色开始按钮/红色停止按钮/禁用态（透明度 + 禁用鼠标事件），与既有卡片风格一致。
+
+**六、测试（新增 + 修改）**
+
+- `tests/test_web_api.py`：新增 `TestRecordingToggle`（2 例——无认证 401、开关翻转写入真实模块属性）。
+- `tests/test_record_failure_feedback.py`（**新增文件**）：`test_check_subprocess_interrupts_when_recording_disabled` 验证 `recording_enabled=False` 时 ffmpeg 轮询循环中断、优雅终止恰好调用一次、不记任何成功/失败样本；全程 monkeypatch（无 `patch.dict(os.environ)`）、`_RunningPopen` 为类且定义 `__class_getitem__`、经 `types.SimpleNamespace(**vars(subprocess))` 替换 main 全局引用——符合 AGENTS.md 测试编写强制约定。
+
+**七、文档（新增）**
+
+- `docs/web-recording-control-changelog.md`（**新增**）：特性改动汇总——需求背景、设计方案（全局开关 + 多入口中断）、关键设计决策（含「停止语义为主动分级优雅终止」的表述更正）、集成点、测试验证、已知限制、后续计划 5 项闭环（提交/审查/冒烟/持久化评估/单房间开关决策）。
+- `docs/security-triage-2026-08-29.md`（**新增**）：Mimosa L3 提交门禁 44 条告警逐条分诊——SSRF（硬编码官方下载源）/路径穿越（固定常量路径 + `clean_name` 既有净化防线 `main.rstr` 含 `/ \ : .`）/命令注入（PyExecJS 内普通 JS 运算）/硬编码凭据（平台公开客户端 token）/弱随机数（非加密抖动），全部预存误报或上游模式，Zip-Slip 已有 `realpath` 防护，无一处在本次特性代码上。
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`：更新日志新增本条目（中英同步）。
+
+**改动说明**：
+
+- **停止语义是主动分级优雅终止，不是「自然收尾」**：轮询 1s 周期命中开关关闭即终止 ffmpeg——先写 'q' 使其写完文件尾（TS/FLV/分段不损坏），再按 terminate → kill 升级；进程被 wait 回收、注册表注销，无孤儿 ffmpeg。早期文档「自然收尾」表述已更正（避免后续维护者误改中断逻辑）。
+- **错误统计隔离是熔断体系的前提**：停止期间的中断不计 `record_error` 样本，防止用户「停止录制」被误判为批量录制失败而触发错误背压降容或按平台熔断。
+- **`recording_enabled` 不持久化（后续计划条目 4 评估结论）**：持久化 `True` 会使面板重启后自动恢复录制，从后门重新引入「Web 启动即自动录制」——正是本特性 P0 需求 1 要移除的行为；持久化 `False` 与默认值无差异。保持会话级运行时开关（类比 OBS「开始/停止推流」不跨会话记忆），每次启动回到停止态。
+- **单房间开关维持延后（条目 5）**：与已知限制 #1 决策一致——Web 场景「全部录制/全部停止」为最常见需求，按 URL 粒度控制待需求出现再扩展（需引入 `dict[str, bool]` 替代全局 bool）。
+- **7 处中断点均为提前返回模式**：不改变正常流程路径；唯一固有窗口是「循环顶检查通过后、ffmpeg 启动前」点停止，此时 ffmpeg 拉起后 ≤1s 被 L743 终止，与 `exit_recording` 既有语义一致。
+
+**影响范围**：
+
+- Web 面板启动后不再自动拉起任何房间线程；「开始录制」后主循环按 URL 配置逐个拉起，「停止录制」后房间线程退出且运行列表被清理，可随时重新开始。
+- CLI（`main.py` 直跑）与 GUI 入口行为完全不变（`recording_enabled` 默认 True）。
+- 停止录制期间配置热加载、并发调度器、弹幕监控枢纽保持运行（仅不拉起/继续录制线程）。
+- 其余行为（调度语义、选源顺序、探针容错、UA 约定等）均不变。
+
+**验证**：
+
+- `pytest` 全量 **786 passed, 2 skipped**（2026-08-29 复跑一致）；`black --check --line-length 120 --target-version py314` 与 `isort --check-only --profile black --line-length 120` 通过；`mypy src/` 仅存预存 `src/stream.py:609` 错误（非本次引入）。
+- 端到端冒烟（真实面板 `python web.py` 后台模式 + API 驱动）：启动即 `recording_enabled=false`/`recording_count=0`/`engine_alive=true` → toggle 开启后约 20s 内 `monitoring=3`（3 个房间线程拉起）→ toggle 停止后 3s 内 `monitoring=0`/`recording_count=0` → CTRL_BREAK 优雅退出，日志「正在清理所有 ffmpeg 进程」、端口关闭、无 ffmpeg 残留、无残留下载文件。（冒烟时段房间均未开播，`recording_count` 恒为 0；「录制中停止」的分级终止路径由上述单测覆盖。）
+- 提交门禁：Mimosa git-gate 两次拦截（graded 模式 high 必须 deny、无 findings 白名单机制）；按门禁要求完成官方深度扫描（scanId `scan-2026-08-29T02-38-21.160Z-4c613b3699ed`，封印 `sha256:5250cdc7…`）+ 44 条逐条分诊，代码无需修改，提交待维护者调整门禁策略或自行放行。
+
+**关联**：
+
+- `docs/web-recording-control-changelog.md`：特性改动汇总与后续计划闭环记录（含审查修复明细 3.4 节）。
+- `docs/security-triage-2026-08-29.md`：门禁告警分诊明细与两条放行路径。
+- v4.0.9.1-dev (2026-08-27)「录制结果反馈调度器」——停止中断的错误样本隔离建立在其 `record_error`/`record_success` 语义之上；`check_subprocess` 提前中断机制（弹幕先 flush 再终止 ffmpeg）为既有行为，本特性仅在触发条件中增加 `recording_enabled`。
+
+### v4.0.9.2-dev (2026-08-28) — 性能审查优化落地（P1~P5 + 探针客户端复用 + 退避窗口自愈 + Web 日志 sink 重建 + 虎牙 FLV-first）
+
+**变更摘要**：本条目系统性记录 2026-08-28 会话对代码库的性能审查与优化，以及真机验证中衍生的四个修复。① **性能审查**（本地 HTTP/1.1 实测，200 次请求）：定位 7 个瓶颈 P1~P7，落地 **P1**（探针 `httpx.Client` 整轮复用）、**P2**（`sync_http.Session` 线程级复用）、**P3**（主循环集合化去重）、**P4**（scheduler 计数增量 + `import time` 提顶层）、**P5**（正则提模块级常量）；P6（配置脏检查）待评估、P7（`_resolve_platform_stream` 改 dict 分派）明确不做；② **真机验证**（虎牙/斗鱼三轮）推翻多项早期假设，定位虎牙冷启动 HLS 探针假绿根因——退避窗口固定 60s < 主循环间隔 120s，自愈闭环从未生效（修复一/二）；③ **Web 后台模式 loguru 控制台 sink 写向被隐藏窗口**（修复三）；④ **虎牙冷启动首轮仍假绿一次**，实施 FLV-first 选源（修复四）。全量门禁 **751 passed, 2 skipped**。
+
+**涉及文件（按模块分类）**：
+
+**一、流地址探针与选源（性能 P1 + 修复一/四）— `src/stream_select.py`**
+
+- **P1 探针客户端复用**：`select_source_url` 整轮候选共用一支 `httpx.Client`（`finally` 关闭，两个「无候选可校验」分支提前 return 避免零探针路径白建客户端）；`_validate_stream_url` 新增可选 `client` 参数（`owns_client` 保证只关闭自己建的）；headers 改请求级传参（`head` / Range-`get` 用 `{**headers, "Range": "bytes=0-0"}` / `_confirm_get_ok` 的 `stream`）；`_confirm_get_ok` 新增 `headers: Mapping[str, str]` 形参；新增 `_PROBE_TIMEOUT_SECONDS = 5` 统一超时取值。刻意**不做**按 `(proxy, verify)` 的模块级全局缓存（虎牙 CDN 按连接预算限流，常驻 keepalive 与紧随其后的 ffmpeg 拉流争抢同一份预算，方向与优化目标相反）。
+- **修复一 退避窗口对齐主循环**：新增 `_PROBE_BACKOFF_INTERVAL_MARGIN = 70.0`；`_probe_backoff_window()` = `max(_PROBE_BACKOFF_SECONDS, main.delay_default + 70.0)`（原固定 60s 因 < 120s 循环间隔，退避一次都没命中过）；`_mark_probe_reject` / `_probe_in_backoff` 一律改走该函数。新增 `clear_ffmpeg_reject(url, platform)`（与既有 `mark_ffmpeg_reject` 同白名单、同退避键，对称清除）。
+- **修复四 虎牙 FLV-first**：新增 `_FLV_FIRST_PLATFORMS = ("虎牙直播",)`（**斗鱼绝不加入**，其游客态 FLV 约 70s 被掐必须 HLS-first）；`select_source_url` 三分块重构为统一有序序列 `[(url, is_hls)]`，虎牙反转为 FLV → HLS → record_url；h265 候选在构建时即剔除（修掉旧实现「h265 → 立即重试整组 HLS」在默认顺序下白烧一遍的重复探针）；`last_resort` 统一为「过滤后序列末位 且 无 record_url 备选」。
+
+**二、录制主链（修复二）— `main.py`**
+
+- `check_subprocess` 成功分支（解析 `ffmpeg_command` 的 `-i` 后地址）调用 `clear_ffmpeg_reject(...)`，与失败分支的 `mark_ffmpeg_reject` 配对——撤销该 host+路径的退避，避免已恢复的线路被继续跳过；顶部 import 补 `clear_ffmpeg_reject`。
+
+**三、并发调度（性能 P4）— `src/scheduler.py`**
+
+- `import time` 提至模块顶层（`_now` / `_sleep` 不再函数内 import）；`PlatformBreaker._fail_count` 改为增量计数（样本 deque 满时扣减被挤出旧样本、`clear()` 归零，O(1) 缩短持锁时长）；`ConcurrencyScheduler._global_error_count` + `_push_global_error()`（与 `_fail_count` 同一增量模式，O(1) 替代 `sum(self._samples)` 的 O(40)）。
+
+**四、同步 HTTP（性能 P2）— `src/sync_http.py`**
+
+- 新增 `_thread_local = threading.local()` 与 `_session()`（线程局部复用 `requests.Session`，Session 非线程安全）；代理分支的 `get` / `post` 改走 `_session()`（125 个调用点受益）。
+
+**五、工具 / 解析 / 配置（性能 P5）**
+
+- `src/utils.py`：`remove_emojis` 的 ~400 字符表情模式提为模块级常量 `_EMOJI_PATTERN`（每次调用不再重复 `re.compile`）。
+- `src/stream_select.py`：`contains_url` 模式提为模块级常量 `_URL_PATTERN`。
+- `src/spider.py`：新增 `_BANDWIDTH_PATTERN` / `_DOUYIN_HEVC_FLV_PATTERN`，替换 4 处函数内 `re.compile`（`spider.py:178/202/1844/1918`）。
+- `src/web_config.py`：`update_config_line` 的「按 key 编译正则」改 `functools.lru_cache(maxsize=128)`（`web_config.py:228`）。
+
+**六、主循环去重（性能 P3）— `main.py`**
+
+- `url_comments` / `line_list` / `url_line_list` 由 list 改 `set`；`check_subprocess` 每秒每房间扫 `url_comments` 的整表重建 `[i for i in url_comments if url not in i]` 改为 O(1) `discard(url)`；`text_no_repeat_url` 改 `dict.fromkeys` 保序去重（主循环 O(N²) 降为 O(1)）。
+
+**七、日志（修复三）— `src/logger.py` + `web.py`**
+
+- `src/logger.py`：新增模块级 `_console_sink_id` 捕获 `logger.add` 返回值（第 36/58 行）；`rebind_console_sink()`（第 45 行）先移除旧 sink（对已失效 id 容错 `ValueError`）→ 按**当前** `sys.stderr` 重建（非 TTY 关 `colorize`、避免 ANSI 污染日志文件；`sys.stderr is None` 时静默跳过）；`__all__` 导出 `rebind_console_sink`。
+- `web.py`：`_enter_background_mode`（`web.py:103`）在把 `sys.stdout/stderr` 重定向到 `logs/web_console.log` 并 `SW_HIDE` 隐藏控制台窗口**之后**，调用 `rebind_console_sink()` 重建控制台 sink（loguru 的 sink 在 `add()` 时绑定具体对象、不随 `sys.stderr` 后续重新赋值而变——不重建则全部 DEBUG/WARNING 写向被隐藏窗口）。
+
+**八、测试（新增 + 修改）**
+
+- `tests/test_stream_select.py`：3 处客户端替身的 `head` / `stream` 补 `headers` 形参；`test_select_source_url_huya_backoff_round_straight_to_ffmpeg` 断言由「构造数 == 0」改「探针请求数 == 0」（客户端上提后更贴近真实不变式：退避窗口内零网络活动）；新增 `test_select_source_url_shares_one_client_and_sends_headers_per_request`（整轮只构造 1 支客户端、每请求带齐 UA/Referer/Cookie）、`test_backoff_window_covers_main_loop_interval`（覆盖 124s/185s 实际节奏 + 间隔调小时回落）、`test_clear_ffmpeg_reject_removes_backoff`、`test_huya_flv_first_prefers_flv_on_cold_start`、`test_huya_flv_failed_falls_back_to_hls`、`test_douyu_keeps_hls_first`。
+- `tests/test_sync_http.py`：4 个代理用例 patch 目标由 `src.sync_http.requests` 改为 `src.sync_http._session`。
+- `tests/test_logger_console_sink.py`（**新增**，3 例）：跟随当前 stderr / 替换而非追加 / `None` 时静默（断言前须 `logger.complete()` 排空 `enqueue=True` 异步队列）。
+
+**九、文档（本条目）**
+
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`：更新日志新增本条目（中英同步）。
+- `PERF_REVIEW_2026-08-28.md`（**新增**）：性能审查报告（瓶颈清单 P1~P7、本地基准实测、三轮真机验证结论、三处误判口径校正）。
+- `AGENTS.md`：补 6 条防回归约定（探针客户端复用作用域 = 单次选源、禁止为保险关 keepalive、退避窗口须 ≥ 主循环周期、录制成功清除退避、Web 后台重建 sink、虎牙 FLV-first 且斗鱼不加入）。
+
+**改动说明**：
+
+- **P1 真实提速约 5.5× 而非 36×**：原实现 `with httpx.Client(...)` 内 HEAD 与 Range-GET 已复用同一条连接（每候选 1 条，非每请求 1 条）；36× 是「每请求新建 Client」的上界场景，报告已加口径校正注。
+- **「headers 未透传」不是缺陷**：httpx `_merge_headers` 是「合并」非「替换」，client 级 UA/Referer/Cookie 仍生效；改成请求级是客户端在多个候选间复用后的**必要配套**（业务头不能再挂 client 级，否则候选互相污染）。
+- **退避窗口失配是真因**：固定 60s < 120s 循环间隔，ffmpeg 快速失败记入退避后下一轮在 T+124s 才到、早已过期 → 又撞同一条死线路。历史日志中「CDN 探针退避中」告警**从未出现**即铁证。margin 取 70s 覆盖最坏节奏「单轮等待 = delay_default + 抖动(±5s) 且 `main.py` 错误窗口满 5 次时再 +60s」；偏长代价小（末位候选本就放行 ffmpeg、且成功即清除），偏短 = 假绿死循环，故宁长勿短。
+- **并发连接峰值实测恒为 1**：候选串行校验，复用不抬升瞬时连接数、反而净减新建连接数（原 4 条 → 复用 1 条，70.88ms → 12.78ms）。据此「P1 加重虎牙连接预算消耗」疑虑已证伪 → 不做全局缓存，且**禁止为保险关 keepalive**（实测关 keepalive 反而 8 连接 / 72.99ms，把收益全退掉）。
+- **虎牙 FLV-first 收益**：三轮真机（880214 / chuhe 等）实证 HLS 三条 CDN（hs/tx/al）冷启动探针假绿（探针 200/206、ffmpeg 打开即 403，返回码 3436169992），FLV 每轮稳定可用（最长连录 6 分钟）。FLV-first 把冷启动假绿损失从约 2 分钟（一个退避周期）降到零；FLV 不可用时仍按序回退 HLS，链路保留。
+
+**影响范围**：
+
+- 虎牙选源行为变更（退避窗口对齐 + 成功清除 + FLV-first）：修复前 5 次秒退、12 分钟才稳定；修复后仅 1 次秒退、2 分钟即稳定（第三轮真机 00:30–00:38 验证：退避告警首现、FLV 录 6 分 02 秒）。
+- Web 面板模式日志完整落盘 `logs/web_console.log`（修复前只剩 `print` 输出，DEBUG/WARNING 写向被 SW_HIDE 隐藏的窗口）。
+- 性能：80 房间 × 10 探针/轮选源耗时约 12.7s → 1.15s（P1 整轮复用）；主循环去重 O(N²) → O(1)；scheduler 计数增量缩短锁竞争。
+- 「最大同时录制数」调度语义、HLS/FLV 末位放行、探针节流/抖动、`_confirm_get_ok` 重试容错、流地址校验容错语义**均保持不变**（仅虎牙候选序列反转 + 退避窗口动态化）。
+
+**验证**：
+
+- `compileall`（venv Python 3.14）全过；`black --check --line-length 120 --target-version py314` 全 files unchanged；`isort --check-only --profile black --line-length 120` 过；`mypy src/` + `mypy --platform linux src/` 0 issue；`basedpyright` 0 errors / 0 warnings / 0 notes。
+- `pytest` 全量：**751 passed, 2 skipped**（2 个 srt 失败为沙箱删除配额、非回归）。
+- 三轮真机（虎牙 880214 / chuhe、斗鱼、抖音）：退避告警首次出现、FLV 稳定录 6 分钟、`web_console.log` 含 DEBUG/WARNING、冷启动首轮预期 FLV 零秒退（修复四待冷启动独立复验）。
+- 本地 HTTP/1.1 基准：探针复用峰值连接 1 / 12.78ms；keepalive 关闭反而 8 连接 / 72.99ms（禁止项已反向验证）。
+
+**关联**：
+
+- `PERF_REVIEW_2026-08-28.md`：本条目对应的性能审查报告（含三处误判校正）。
+- `AGENTS.md` 防回归条目：虎牙退避 / FLV-first / 探针客户端作用域 / keepalive / 退避窗口 ≥ 主循环周期 / Web 后台 sink。
+- v4.0.9.1-dev (2026-08-27)「录制结果反馈调度器」—— `mark_ffmpeg_reject` 即该框架；本次补 `clear_ffmpeg_reject` 配对与 `_PROBE_BACKOFF_INTERVAL_MARGIN` 动态化。
+
+### v4.0.9.1-dev (2026-08-28) — CI 工作流优化与网络安装重试收敛（retry 复合动作）+ PEP 758 格式化随 black 26 落地 + i18n 提取器修正 + 仓库元数据八文件同步
+
+**变更摘要**：本条目记录 2026-08-27 深夜至 08-28 会话的四批改动。① **CI red→green**：CI `black --check` 失败——black 26.5.1 对 `target-version=['py314']` 启用 PEP 758 规范化（无 `as` 子句的多异常 `except` 剥除元组括号），本地与 CI 同版本、属提交前漏跑格式化，应用 black 即修复；② **CI 工作流优化**：ci.yml 重写（actions 统一 v7、apt 强化参数、job 拓扑入头注释），新建 `.github/actions/retry` 复合动作把两个 workflow 共 13 处几乎相同的内联重试脚本收敛为一处实现；③ **i18n 提取器修正**：`scripts/extract_i18n_strings.py` 两处缺陷修复后重跑，确认四语目录零缺失（各 496 条）；④ **仓库元数据八文件同步**：修正 requirements.txt / Dockerfile 过时的 `src/danmaku/` 路径注释，补齐 .dockerignore / .gitignore / pyproject / compose 漂移项。全量门禁复验 **744 passed, 2 skipped**。
+
+**涉及文件（按模块分类）**：
+
+**一、CI / GitHub Actions（新增功能 + 修改内容）**
+
+- `.github/actions/retry/action.yml`（**新增**）：复合动作 `retry`——网络安装命令统一重试包装。`inputs`：`command`（必填，bash 语义、支持 `&&` 链接，调用处表达式先展开为字面量）/ `label`（失败日志归因）/ `attempts`（默认 3）/ `backoff`（线性退避基数秒，默认 10）；command 经 env 传入、`bash -c` 执行，第 n 次失败等待 `n × backoff` 秒后重试，连续失败才 `::error` + exit 1。经 Git Bash 成功/失败双路径模拟验证（成功首试即过 / 失败线性退避后退出码 1）。
+- `.github/workflows/ci.yml`（重写，job 结构与门禁语义不变）：
+  - `actions/checkout` v5→v7、`actions/setup-python` v6→v7（经 WebSearch 确认 v7 均为当前最新大版本，与 build-release.yml 对齐，消除两份工作流 action 版本漂移）；
+  - 9 处内联重试脚本（pip ×5 / apt ×3 / build-verify 依赖 ×1，各约 12 行）替换为 retry 复合动作调用（apt 退避保持原 10s）；
+  - apt 安装对齐 build-release.yml 强化参数：`DEBIAN_FRONTEND=noninteractive`（防交互卡死）+ `Acquire::Retries=3`（apt 自身网络重试）+ `--no-install-recommends`（更快更省盘）；
+  - 头注释补 job 拓扑图（setup 六路并行 → ci-summary 汇总）与「本工作流止于验证、不含部署」职责边界；统一策略段集中声明 actions 版本 / 缓存 / 超时 / 重试 / apt 参数；static job 名补 i18n（实际跑 po/mo 同步门禁）。
+- `.github/workflows/build-release.yml`：4 处内联重试脚本（choco / apt / brew / pip）替换为 retry 复合动作（退避值与原脚本逐一一致：系统包管理器 15s、pip 10s）；macOS `brew trust aws/tap` 拆为独立幂等步骤（不随安装重试重复执行，语义不变）；`HOMEBREW_NO_REQUIRE_TAP_TRUST` / `HOMEBREW_NO_AUTO_UPDATE` 从 step env 改为命令内 `export`（复合动作对调用方 step 级 env 的可见性无官方保证，显式 export 行为最确定）。
+
+**二、国际化模块（修改内容——格式 + 维护工具）**
+
+- `i18n.py` + `scripts/compile_po.py`：同日早前条目把 4 处 `except` 改为元组括号后，black 26.5.1（CI 与本地同版本）在 py314 目标下按 PEP 758 规范化**剥除**无 `as` 子句的多异常括号，CI `black --check` 变红。本次应用 black 转回免括号形式（`i18n.py:202/218/320`、`compile_po.py:128`）——语义零变化（PEP 758 下两种形式完全等价），与全仓其余裸逗号写法风格统一，CI 门禁恢复绿色。**此 4 处今后交给 black 维护即可，勿手工来回改。**
+- `scripts/extract_i18n_strings.py`（**两处缺陷修正，本条目首次录入目录树与 §8 维护流程**）：
+  - `is_valuable()` 重构：旧逻辑剥花括号后查字母，占位符表达式内的标识符（`color`/`Color`）也是字母，导致纯占位符模板（`{color}{text}{Color.RESET}` / `{rec_info}/{filename}`）被误报为「缺失待翻译」；改为以花括号块**之外**的残渣是否含字母/CJK 为判定基准，新旧口径差经对比验证恰好为上述 2 条不可翻译模板（已入库条目零误杀）；
+  - `load_catalog_keys()`：po 头部空 `msgid ""` 剔除后再比对——JSON/YAML 目录设计上不含它（运行时加载亦会 pop），不剔除会让四语一致性检查永远报「少 1」假阳性。
+  - 修正后重跑：运行时有价值串 318 条全部在库、缺失 0、四语目录键集一致（各 496 条）——确认今晨全量补全后源码未引入新可翻译串（此后仅改过 except 语法与 workflow YAML）。
+
+**三、仓库元数据八文件同步（修改内容）**
+
+- `requirements.txt` / `Dockerfile`：注释中 4 处引用**不存在的 `src/danmaku/` 路径**修正为实际位置（`src/ws_client.py` / `src/proto/douyin_pb2.py` / `src/platforms/bilibili.py` / collector 工厂链）——弹幕模块实际分布在 src/ 根、platforms/、proto/，无 danmaku/ 子包。
+- `.dockerignore`：补 16 个排除项——`.mimosa/` 与 7 个本地工具目录（`.qoder/`、`.agents/`、`.pnpm-store/`、`.dsh-validation/`、`.ego-browser-test/`、`.plugin-src/`、`.tmp-dps-extract/`、`pytest-cache-files-*/`，与 .gitignore 同源）、`uv.lock`（镜像走 pip 不消费）、`scripts/`（经 grep 验证运行时链路零引用）、`AGENTS.md` / `README_EN.md` / `CODE_WIKI_EN.md` / `.coveragerc-concurrency` / `*.isorted`；头注释同步修正 danmaku 路径表述。
+- `.gitignore`：补 `.mimosa/`（此前 pyproject 的 black/isort/mypy/coverage 四处均排除它，git status 却持续显示 `?? .mimosa/` 未跟踪）与 `pytest-cache-files-*/` 防御条目。
+- `pyproject.toml`：basedpyright exclude 清理 2 个已删除的死目录（`pytest-cache-files-g1bpkgza` / `pytest-cache-files-wt8ppn27`）；依赖 20 包与 requirements.txt 逐项核对完全一致（无需改动）。
+- `docker-compose.yaml`：`.env` 示例版本号 `4.0.8.3` → `4.0.9.1`（对齐 pyproject 当前版本）。
+- `AGENTS.md`：模块计数 39 → 41（实测 src 根 31 + platforms 8 + proto 2）；项目结构树补 `Dockerfile` / `docker-compose.yaml` / `uv.lock` / `.github/actions/retry/`；覆盖率排除补 `.mimosa/`；新增「CI / workflow 约定（2026-08-28 定稿）」小节（retry 唯一事实源、actions v7 基线、跨 workflow 版本常量同值、brew tap 信任独立步骤、触发/并发策略区分、dockerignore/gitignore 同源约定）；i18n 条目补提取器工具与 f-string 模板归一化约定。
+- `.coveragerc-concurrency`：逐项核对与 pyproject `[tool.coverage.*]` 完全一致（source / omit / exclude_lines 同值，`fail_under=0` 为有意差异且已注释说明）——零改动，属验证性同步。
+
+**四、文档（本条目）**
+
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`：目录树补 `.github/actions/retry/`、`scripts/extract_i18n_strings.py`、`scripts/check_coverage.py`、`uv.lock`（并清理 `.coveragerc-concurrency` 重复条目）；文档统计根文档数 3 → 5（补 README_EN / CODE_WIKI_EN 索引行）；§6 ci.yml 节重写（setup job / retry 复合动作 / actions v7 / apt 强化 / py3.14+3.15 矩阵与逐模块门禁 / `i18n/**` 触发语义订正）；§7 build-release.yml 节对齐当前流程（prepare/release-create 预分配 / 直传 Release / `gh release download` 校验 / SHA256SUMS 收尾 / `pip install ".[build]"`）；§8 维护流程补提取器工具；Docker 节 .dockerignore 要点补同步后排除范围；更新日志新增本条目（中英同步）。
+
+**改动说明**：
+
+- **PEP 758 往返的澄清**：同日早前条目把 4 处 `except` 改为元组括号（当时判定「对 ≥3.13 最稳妥」），本次又转回免括号——两者并不矛盾：前者解决语法可解析性，后者是 black 26.5.1 在 `target-version=['py314']` 下的**强制风格**（CI 门禁即该工具）。项目 requires-python ≥3.14 且本地实测解释器为 3.14.7，免括号形式合法；交由 black 统一维护后不再出现「手工改括号 → CI 变红」的往返。
+- **重试收敛的动机**：两份 workflow 原共 13 处几乎相同的 12 行内联重试循环，重试次数 / 退避 / 日志格式改动需逐处手改、极易漂移（实测已存在 ci.yml apt 退避 10s vs build-release.yml 15s 的历史差异——本次保留各自原值、行为零变化）。收敛后策略唯一事实源为 action.yml 一处，13 个安装步骤同时生效。
+- **macOS brew 步骤拆分**：`brew trust aws/tap` 幂等且带 `|| true` 兜底，原与重试循环同层导致每次重试都重复执行；拆为独立步骤后语义不变（信任一次、安装重试）。
+- **.mimosa/ 的三层同步**：pyproject 四处排除均含它、.gitignore 却未忽略，git status 长期显示未跟踪；本次三层（gitignore / dockerignore / pyproject 已有）对齐，并写入 AGENTS.md 同源约定防再漂移。
+- **镜像排除 scripts/ 的依据**：grep 验证根目录全部入口脚本与 `src/**` 对 `scripts/` 零引用，属纯维护脚本（CI 校验 / po 编译 / 版本同步 / 提取器），进镜像无消费者。
+
+**影响范围**：
+
+- CI 门禁恢复全绿且结构更可维护：action 版本统一、重试策略单源、apt 安装更抗网络抖动；构建 / 发布行为零变化（重试语义、choco/apt/brew 命令、退避值均保持原值）。
+- i18n 四语目录确认零缺失（318 条有价值串全在库），`.mo` 与 `.po` 字节级同步（497 条含头）；提取器今后可直接用于增量维护。
+- 镜像构建上下文显著瘦身（排除 scripts/、tests/、双语文档、本地工具目录、uv.lock 等 16 项）且不含任何运行时不需要的内容。
+- **运行时行为零变化**——本条目全部改动为 CI / 文档 / 注释 / 配置同步 / 格式化（extract_i18n_strings.py 为维护期工具，不进运行时链路）。
+
+**验证**：
+
+- `black --check .`：115 files unchanged（含 PEP 758 转换后的 i18n.py / compile_po.py）；`isort --check-only .` 通过；
+- `mypy src/` + `mypy --platform linux src/`：双跑 38 files 0 issue；
+- `pytest -q` 全量：**744 passed, 2 skipped**（36s）；
+- `python scripts/compile_po.py --check`：`.mo` 与 `.po` 同步（497 条含头）；`python scripts/extract_i18n_strings.py`：缺失 0、四语一致、无不一致行；
+- 四语目录运行时冒烟：zh_CN 中文译文 / en_US 恒等 / zh_TW 繁体译文正确、未知语言回退正常（`tests/test_i18n.py` 34 passed）；
+- 八文件同步一致性断言（TOML/YAML 解析、依赖 20 包双源一致、`src/danmaku` 引用清零、.mimosa 三层同步、8 个工具目录双 ignore 同源、镜像额外排除项、AGENTS 模块数 41）全部通过；`git check-ignore .mimosa/` 确认忽略生效；
+- 两个 workflow YAML 经 `yaml.safe_load` + 结构断言（needs 链 / outputs 键 / 本地 action 路径存在 / retry 调用计数 9+4 / 版本计数 checkout@v7 ×7、setup-python@v7 ×6、setup-node@v7 ×2 / DEBIAN_FRONTEND 无拼写错误）；retry 复合动作经 Git Bash 成功/失败双路径模拟验证。
+
+**关联**：
+
+- v4.0.9.1-dev (2026-08-27)「i18n 本地化系统修复（except → 元组括号）」——本条目把该 4 处交给 black 统一为 PEP 758 免括号风格（语义等价往返，见改动说明）；
+- v4.0.9-dev (2026-08-24)「PEP 758 / py314 全仓格式化」——本次是同一 black 版本策略下的收尾对齐；
+- v4.0.8.2-dev (2026-08-19)「CI 重构：build-release 去除 download-artifact 来回」——§7 节描述本次对齐至该版流程（release-create 预分配 + 直传）；
+- v4.0.9.1-dev (2026-08-27) 首轮「四语本地化目录全量补全」——extract_i18n_strings.py 即该会话沉淀的提取工具，本次修正其两处噪声源。
+
+### v4.0.9.1-dev (2026-08-27) — i18n 本地化系统修复（Python 2 风格 `except` 多异常 → 元组括号）+ zh_CN.mo 重编译
+
+**变更摘要**：本条目记录 2026-08-27 晚会话对本地化子系统的修复，是同日首轮「四语本地化目录统一」的真正收尾。首轮虽完成 288 → 492 条补全，但 `zh_CN.mo` 的重编译动作当时被阻断——`i18n.py` 与 `scripts/compile_po.py` 残留 Python 2 风格 `except A, B:`（含一例三异常 `except A, B, C:`）多异常写法，属 Python 3 硬 `SyntaxError`：`compile_po.py` 无法执行、`.mo` 无法产出，`i18n.py` 自身无法 `import`（翻译系统整体不可用）。本次将四处 `except` 统一改为 `except (A, B, ...):`（行为不变、纯语法合法化），打通编译链路并重新产出与当前 `zh_CN.po` 对齐的 `zh_CN.mo`（496 条）。
+
+**涉及文件（按模块分类）**：
+
+**一、国际化模块（修改内容）**
+
+- `i18n.py`：三处 `except` 多异常逗号写法改为元组括号（行为不变）：
+  - `i18n.py:202` `except OSError, ValueError:` → `except (OSError, ValueError):`；
+  - `i18n.py:218` `except OSError, ValueError, yaml.YAMLError:` → `except (OSError, ValueError, yaml.YAMLError):`（三异常逗号写法在任意 Python 版本均非法，是真正的致命点）；
+  - `i18n.py:320` `except ValueError, AttributeError:` → `except (ValueError, AttributeError):`。
+  - 修复后 `py_compile` 通过、`import i18n` 正常（`_load_translations(locale_path, 'zh_CN')` 可加载 496 条）。
+- `scripts/compile_po.py`：`scripts/compile_po.py:128` `except AttributeError, OSError:` → `except (AttributeError, OSError):`。修复后编译脚本可正常执行。
+
+**二、构建产物（重新生成）**
+
+- `i18n/zh_CN/LC_MESSAGES/zh_CN.mo`：语法修复后执行 `python scripts/compile_po.py` 重新生成（与当前 `zh_CN.po` 对齐，496 条含 gettext 头，`--check` 字节级同步）。
+
+**改动说明**：
+
+- **为何是阻断性缺陷**：首轮「全量补全」的 `zh_CN.mo` 实际从未成功落盘（编译脚本自身无法被 Python 解析）。i18n 以包装 `builtins.print` 实现翻译，`i18n.py` 一旦 `SyntaxError` 即整个 `import` 失败，CLI 入口 `main.py` 顶部 `import i18n` 失败将导致程序无法启动，GUI/Web 语言切换与全部本地化随之失效。
+- **对首轮「PEP 758 合法 / 未改动」评估的订正**：同日二轮复查条目声称「全仓 16 处 `except A, B:` 在 3.14 下合法、未改动」。本会话证明 `i18n.py` / `compile_po.py` 的上述 4 处写法中，三异常逗号形式在任意版本均非法；两异常逗号形式虽在 Python 3.14（PEP 758 允许省略元组括号）语法合法，但在本项目受管 3.13 运行时（质量门禁与编译所用）仍是 `SyntaxError`。改为 `except (A, B):` 后对所有 ≥3.13 版本均合法，且与 3.14 语义等价，是最稳妥修复。该订正仅针对这两文件，不影响首轮对 `src/notify.py` 等其余 `except A, B:` 现场的判定。
+- **§8 翻译文件表条目数**：同步由 492 更新为 496（对齐当前 `.po`/`.mo` 实际 496 条）。
+
+**影响范围**：
+
+- `i18n.py` 可正常导入，四语本地化（CLI 打印 / GUI / Web 语言切换）恢复可用；`scripts/compile_po.py` 可重复执行，`.mo` 编译与 CI `--check` 门禁链路打通。
+- `zh_CN.mo` 与当前 `zh_CN.po`（496 条）重新对齐，简体中文运行时翻译完整。
+- 源码功能逻辑零变化，仅 `except` 多异常语法形式调整（4 处）。
+
+**验证**：
+
+- `python3 -m py_compile i18n.py scripts/compile_po.py`：通过；全仓 `except A, B` 裸逗号写法 grep 复核为零。
+- `python3 -c "import i18n"`：成功导入；`i18n._load_translations(i18n.locale_path, 'zh_CN')` 加载 496 条无异常。
+- `python scripts/compile_po.py`：OK，生成 `zh_CN.mo`；`python scripts/compile_po.py --check`：`.mo` 与 `.po` 同步（496 条）。
+
+**关联**：
+
+- v4.0.9.1-dev (2026-08-27) 首轮「四语本地化目录统一」——本条目打通其被阻断的 `.mo` 重编译动作，是首轮本地化补全的真正收尾；
+- v4.0.9.1-dev (2026-08-27) 二轮复查条目「PEP 758 合法 / 未改动」评估的针对性订正（限 `i18n.py` 与 `compile_po.py` 两文件）。
+
+### v4.0.9.1-dev (2026-08-27) — 二轮复查修复（compile_po --check 恒真 + 直下失败采样缺口 + i18n/Web 缺口补全）
+
+**变更摘要**：本条目系统性记录 2026-08-27 第二次会话对工作树的九项改动（三路子代理并行复查 + 人工交叉验证后按 P1/P2 优先级逐项修复）。① **P1 门禁失效**：`scripts/compile_po.py --check` 先落盘再读回比对恒等、CI 的 po/mo 同步门禁形同虚设，且 ci.yml 路径过滤器不含 `i18n/**`（纯翻译变更连测试 job 都不触发）；② **P1 熔断采样缺口**：直下下载路径的「非 200 / 网络异常」失败在函数内部消化成 `False`，调用方两个分支均不上报样本，坏线路绕开按 host 熔断统计被无限重撞；③ **P2×4**：内层监测循环丢失弹幕参数每轮重置、`PUT /api/language` 在配置缺键时恒 500、前端约十处硬编码中文绕过翻译字典、ISSUE_TEMPLATE Python 版本缺 3.14；④ **存量清理×2**：`src/async_http.py` 两处裸 `logger.debug(e)` 与 build-release.yml 残留 Debug 步骤。另有重要澄清：全仓 16 处 `except A, B:` 裸逗号多异常为 **Python 3.14 PEP 758 合法语法**（语法与运行时捕获均实测通过），首次机器审查因不了解该特性误报为致命语法错误，本次未做任何改动。全量验证 **744 passed, 2 skipped**。
+
+**涉及文件（按模块分类）**：
+
+**一、构建 / CI / 社区模板（修改内容 + 删除项）**
+
+- `scripts/compile_po.py`：
+  - **`write_mo()` 改为纯内存产出**（去除 `path.write_bytes()` 写盘副作用与 `path` 参数）：原先 `main()` 在 `--check` 分支之前无条件调用 `write_mo(entries, MO_PATH)` 把新编译结果写盘覆盖 `.mo`，随后 `committed = MO_PATH.read_bytes()` 读回的是自己刚写的文件，`committed != fresh` 分支不可达、校验恒真；
+  - **落盘决策上移至调用方**：非 check 模式在打印成功消息前显式 `MO_PATH.write_bytes(fresh)`；`--check` 模式全程不触碰磁盘，真实比对已提交的 `.mo`；
+  - 头部用法注释补「零副作用不写盘」语义说明。
+- `.github/workflows/ci.yml`：paths-filter 的 `python` 过滤器新增 `- 'i18n/**'` 并同步修正注释——此前 static job（含 compile_po --check）不随纯翻译变更触发，是「改 .po 忘编译 .mo 可全绿合入」的第二根因。
+- `.github/workflows/build-release.yml`：删除 release job 末尾残留的无用步骤 "Debug inputs"（tag 路径下仅产生无意义输出）。
+- `.github/ISSUE_TEMPLATE/bug.yml` / `bug_en.yml` / `question.yml` / `question_en.yml`：Python 版本下拉补 `- Python 3.14` 选项（项目要求 ≥3.14，源码运行用户此前被迫选 Other，版本信息采集失真）。
+
+**二、录制主链（修改内容）**
+
+- `main.py`：
+  - **直下路径失败样本补报**（`start_record` 直下分支）：`if download_success:` 记成功样本之后新增 `elif record_url not in url_comments and not exit_recording: record_error(record_host)`——`direct_download_stream` 的「非 200」（CDN 拒绝，虎牙式签名）与「网络异常」（httpx 异常已被函数内部 except 消化）都表现为 `return False`，走不到外层 try 的 `record_error`；shopee/花椒直播这类直下专用平台被拒时不再绕开熔断统计无限重撞死线路。「被注释 / 退出标志」的中断不计样本；
+  - **弹幕参数每轮重置恢复**：内层监测循环顶部（`exit_recording` 检查前）补 `record_danmaku_args = None`（AGENTS.md「每轮重置为 None」约定；此前的重构把原有两处轮内重置点合并成了 try 顶部单次初始化）；函数 `_resolve_platform_stream` 返回值每轮解包刷新、使用前必然重新赋值，故实际危害有限，属防御性收敛；
+  - **两处日志规范化**：`direct_download_stream` 非 200 分支补请求 URL 上下文、异常分支补 `{type(e).__name__}`（Windows 下超时类异常 `str()` 为空串，裸打无线索）。
+- `src/async_http.py`（存量清理）：`_close_all_clients()` 与 `async_req()` 主异常分支的两处裸 `logger.debug(e)` 规范为 `f"<动作>: {url} - {type(e).__name__}: {e}"` 格式（对齐同文件 `get_response_status` 已有范例；异常吞掉返回空值契约不变，仅日志可观测性增强）。
+
+**三、Web 配置与 API（新增功能 + 修改内容）**
+
+- `src/web_config.py`：新增 `append_config_line(config_file, section, key, value)`——缺键补建的行级追加（`update_config_line` 只做替换、键或节缺失时返回 False）。把 `key = value` 插入目标节内（下一节头之前），节缺失时文件尾新建；与 `update_config_line` 相同的行级文本风格，注释、空行、节顺序全部保留；末行无尾换行时先补换行避免粘连污染。
+- `src/web_api.py`：`PUT /api/language` 写回降级链路——行级替换失败（历史 config.ini 无 `language` 键、Web 先于引擎首轮读配置启动的窗口）时调用 `append_config_line` 节末追加补建，仍失败才 500。
+
+**四、Web 前端（修改内容）**
+
+- `web/app.js`：约十处硬编码中文字符串改走内嵌四语字典 `t()`（与文件其余部分风格一致地包 `esc()`）——录制表空态 `empty.noRecording`、弹幕流空态 `danmaku.noData`、截断提示 `danmaku.truncated`、开关 toast `toast.enabled/disabled`、操作失败 `toast.opFailed`、配置页空态 `config.none` 与加载失败 `loadFailed`、文件列表空态 `files.emptyDir` 与进入/下载按钮 `rooms.enter/rooms.download`、下载失败 `toast.downloadFailed`。字典键均已存在，纯调用点遗漏，英文/繁体界面这些位置不再显示简体中文。
+
+**五、测试（新增功能 + 修改内容）**
+
+- `tests/test_record_failure_feedback.py`：新增 `_FakeStreamResponse` / `_FakeHttpClient` httpx 流式替身（`__exit__` 返回类型标注 `None` 规避 mypy `exit-return`），新增 2 用例：`test_direct_download_stream_rejects_non_200_as_failure`（非 200 → False 失败契约）、`test_direct_download_stream_writes_chunks_on_success`（逐块写入 → True），5 → 7 用例；头部背景注释补直下路径采样约定说明。
+- `tests/test_web_api.py`：新增 `test_put_language_missing_key_appends_and_succeeds`（配置无 `[录制设置]`/`language` 键时 PUT 不再 500 且补建正确、不影响已有 `[Web]` 节）、`test_append_config_line_edge_cases`（目标节存在且夹注释 / 目标节为最后一节且文件无尾换行 / 节缺失三种形态），并修正旧注释坦承的「update_config_line 行级更新需键已存在，手工预写键掩盖了真实路径」。
+- `tests/test_i18n.py`：`test_po_and_mo_in_sync` 适配 `write_mo()` 新签名（去 path 参数，取返回值直接比对），移除随之冗余的 `tempfile` 导入。
+
+**六、文档（修改内容）**
+
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`（本条目）：目录树 tests 注释更新（test_record_failure_feedback 7 用例、compile_po 零副作用）；第 3.x 节 i18n 维护流程补 `write_mo()` 纯内存产出 / `--check` 零副作用 / paths-filter 含 `i18n/**`；语言热切换条目补 PUT 缺键降级追加；第 8 节 CI job 表 static 描述不变（行为语义未变）。
+
+**改动说明**：
+
+- **为何 --check 必须零副作用**：校验逻辑的本质是「工作区产物 ↔ 已提交工件」的一致性检查，若校验过程先覆盖被检对象，则任何时刻都自洽——这是 CI 门禁失效的最典型形态。配套的 paths-filter 缺口意味着唯一真正有效的兜底（`tests/test_i18n.py::test_po_and_mo_in_sync` 字节级断言）恰好不被触发，两层防线同时失守才使该缺陷长期潜伏。
+- **直下路径样本分支的条件设计**：`record_url not in url_comments and not exit_recording` 用于区分「真失败」与「人为中断」——中断轮线程即将退出、不应向熔断器注入噪声样本；竞态窗口（判定瞬间 URL 恰被注释）最坏只是少记一个样本，无害。
+- **PEP 758 澄清**（对未来评审重要）：Python 3.14 起 `except A, B:` 与 `except (A, B):` 完全等价（PEP 758 允许省略异常元组括号），本项目 requires-python ≥3.14 下全仓 16 处裸逗号写法**合法且已在 3.14.7 运行时实测**。机器审查基于 ≤3.13 的知识将其误报为 import 即崩的致命错误；今后工具链升级或新代理接入时勿重复此类误判。
+- **append_config_line 的边界处理**：经新增边界用例发现并修复一处初版缺陷——源文件末行无换行符时，「插入到文件中间」路径会先于拼接污染原末行，补偿逻辑从新建节分支提升为统一前置处理。
+
+**影响范围**：
+
+- CI i18n 门禁恢复正常职能：此后任何「改 .po 忘记重编译 .mo」都会被 static job 拦截（哪怕 PR 只动了 i18n/\*\*）。
+- shopee / 花椒直播直下平台的高频拒绝线路将正常积累熔断错误预算，达到阈值后退避放并发槽给其他平台，而非秒级死循环。
+- 「最大同时录制数(0为不限制)」兼作并发模式开关的调度语义、探针退避白名单、HLS/FLV 选源行为均零变化。
+- 面板英文/繁体用户的动态文案（toast/空态/按钮）完整本地化；静态 `data-i18n` 文案此前已覆盖不受影响。
+
+**验证**：
+
+- `pytest -q` 全量：**744 passed, 2 skipped**（36.3s，净增 4 新用例）；
+- `black --check .`（2 个新测试文件按 120 列重排后复验）/ `isort --check-only .`：114 files unchanged / 通过（`.isorted` 备份已清理）；
+- `mypy src/` + `mypy --platform linux src/`：双平台 `Success: no issues found in 38 source files`；`mypy tests/`：46 文件 0 错误（修复了自引入 Fake 替身 `__exit__ -> bool` 的 exit-return 报错）；
+- `basedpyright tests/`：0 errors / 0 warnings / 0 notes；
+- `python scripts/compile_po.py --check`：`.mo` 与 `.po` 同步（493 条），且实测运行前后 `.mo` md5 不变（零副作用生效）；node --check 校验 app.js 语法通过；六处 YAML 变更逐一 safe_load 通过；
+- 前端硬编码残留 grep 复核为零（仅剩字典定义本身）。
+
+**关联**：
+
+- v4.0.9.1-dev (2026-08-27) 首轮审查条目（探针租约自愈 + 解析成功采样）的同日续作——首轮确立「按退出码/解析结果上报样本」框架，本轮堵住其直下路径旁路与门禁侧漏洞；
+- v4.0.9-dev (2026-08-23)「录制结果反馈调度器」——直下失败采样是其「与 ffmpeg 路径语义对齐」目标的最后一块拼图（当时注释误以为 False 仅来自异常路径）；
+
+
+- v4.0.9-dev (2026-08-24)「四语本地化目录统一」与 Web 语言热切换——本轮修复的是热切换写入侧与前端动态文案侧的两处收尾缺口。
+
+### v4.0.9.1-dev (2026-08-27) — 代码审查修复（熔断探针租约自愈 + 调度成功采样）+ 调度器线程安全加固 + i18n 四目录全量补全（288 → 492 条）
+
+**变更摘要**：本条目系统性记录 2026-08-27 会话对工作树的三批改动。① **代码审查修复**：全量质量门禁（pytest 738 passed / black / isort / mypy 双平台 / basedpyright 全绿）+ 三路子代理并行审查，发现并修复 1 个高危、3 个中危缺陷——`PlatformBreaker` half-open 探针泄漏致 host 永久熔断（探针轮以 `continue` 结束且不触发 `record` 时 `_probing` 永不复位）、探针成功信号延迟到 ffmpeg 退出（同 host 其余房间长时间饿死）、`notify.py` 三参 `getattr` Any 泄漏（mypy 假绿）、`i18n.py` YAML 解析异常未捕获（损坏 zh_TW.yaml 致 `PUT /api/language` 500）；② **审查遗留项修复**：`notify.py` 裸 `logger.error(e)`（Windows 下 `socket.timeout` 的 `str()` 为空、日志失去线索）、`scheduler.py` `host_of` 注释与实现不符、调度器配置字段无锁读写；③ **i18n 目录全量补全**：AST 扫描运行时代码 `print()`/`logger.*()` 常量串（47 个文件、355 个串），比对四语目录后新增 204 条翻译条目（288 → 492）并重编译 `zh_CN.mo`。全量验证后 **740 passed, 2 skipped**。
+
+**涉及文件（按模块分类）**：
+
+**一、并发调度模块（新增功能 + 修改内容）**
+
+- `src/scheduler.py`：
+  - **新增探针租约**（修复高危缺陷）：模块常量 `_PROBE_LEASE_SECONDS = 60.0`；`PlatformBreaker` 新增 `_probe_granted_at` 字段，`allow()` 授予 half-open 探针时记录时间戳，超时未回报样本（未开播等待轮、`disable_record`、房间线程退出等不触发 `record` 的路径）则重新授予探针实现自愈——此前 `_probing` 永不复位会导致该 host 永久熔断直到进程重启；
+  - **配置字段加锁**（线程安全加固）：`_compute_capacity()` 改为单次加锁快照全部可变输入（模式/配置/活跃数/错误窗口，多字段读取一致性）；`recompute()` 日志分支锁内快照；`set_configured_limit()` 锁内写入；`set_dynamic_mode()` 幂等检查与写入同锁原子（read-modify-write）。`Lock` 不可重入，所有 setter 均在锁释放后再调 `recompute()`，全链路无嵌套持锁；
+  - **`host_of()` 注释修正**：原注释称「去端口/自定义直链退回路径本身」与实现不符（实现保留端口、仅返回 host、坏 URL 统一归 `"unknown"` 共享熔断 key），改为如实描述。
+- `main.py`：`start_record` 解析成功分支（`port_info["anchor_name"]` 非空）新增 `record_success(record_host)`——与解析失败分支的 `record_error` 对称。修复探针成功信号延迟：此前成功样本仅在 ffmpeg `rc==0` 时上报，half-open 探针房间进入长时间录制期间，同 host 其余房间持续熔断饿死。
+- `src/notify.py`：
+  - `record_error` / `record_success` 中三参 `getattr(main, "scheduler", None)` 改为直接访问 `main.scheduler`（AGENTS.md 禁令：三参 getattr 返回 `Any`，调用点类型检查静默失效）；
+  - `run_script` 三处裸 `logger.error(e)` 补齐「动作 + 对象 + 异常类型」（`PermissionError`/`OSError`/`ValueError` 分支均带 `command` 与 `type(e).__name__`）。
+
+**二、国际化模块（修改内容）**
+
+- `i18n.py`：`_load_yaml_catalog()` 的 `except` 补 `yaml.YAMLError`（ParserError/ScannerError 非 OSError/ValueError 子类，不捕获则损坏的 yaml 会让 `set_language` 抛异常、Web 语言切换接口直接 500）。
+- `i18n/zh_CN/LC_MESSAGES/zh_CN.po`：新增 204 条（288 → 492），含日期分节注释、头部 `PO-Revision-Date` 更新至 2026-08-27；重编译 `zh_CN.mo`（493 条含头部伪键，59,810 字节，`--check` 字节级同步）。
+- `i18n/en_US.json` / `i18n/en_GB.json` / `i18n/zh_TW.yaml`：同步追加 204 条（各 288 → 492），四语键集完全一致。翻译覆盖新增：并发调度与熔断日志、流地址校验全套消息（`src/stream_select.py`）、B站 buvid 认证链路（`src/platforms/bilibili.py`）、弹幕采集/监控（`src/collector.py`/`src/danmaku_monitor.py`）、七渠道推送失败分支（`msg_push.py`）、ffmpeg/Node.js 安装（`src/ffmpeg_install.py`/`src/node_install.py`）、配置读写（`src/config_io.py`）、主播名同步、web/gui/build_exe 冒烟输出等。
+
+**三、GUI 模块（修改内容）**
+
+- `gui.py`：新增 `_bootstrap_crash_reported` 模块级标记——`_bootstrap_error_sink` 处理 `main()` 顶层异常并置位后，re-raise 触发的 `_install_crash_sink` excepthook 钩子据此跳过（此前同一异常双弹窗、日志文件含双份堆栈：`"w"` 覆盖写 + `"a"` 追加写）。
+
+**四、测试（新增功能）**
+
+- `tests/test_scheduler.py`：新增 `test_platform_breaker_probe_lease_regrants_after_timeout`（探针租约超时重授予 → 新探针成功上报 → closed 的自愈全链路），15 → 16 用例。
+- `tests/test_i18n.py`：新增 `test_load_yaml_catalog_corrupted_returns_none`（损坏 YAML 返回 None 降级，不抛异常）。
+
+**五、文档（修改内容）**
+
+- `AGENTS.md`：版本号 4.0.8.3 → 4.0.9.1（对齐 `pyproject.toml` 唯一事实源）；「并发与线程模型」补记 PlatformBreaker 探针租约约定（含删除会回归永久熔断的警示）；「录制结果反馈约定」补记解析成功轮采样约定（与「轮末无条件 record_success」禁令的边界澄清）；`tests/test_scheduler.py` 用例数 15 → 16。
+- `CODE_WIKI.md` / `CODE_WIKI_EN.md`（本条目）：第 8 节翻译文件表条目数 282 → 492、覆盖范围更新；第 15 节 `PlatformBreaker` 补探针租约、`host_of` 描述对齐实现、接线点补解析成功采样、测试数 15 → 16。
+
+**改动说明**：
+
+- **探针租约与成功采样的关系**：两者互补——解析成功采样让「探针轮正常流转」的场景即时闭环（探针房间未开播时每轮 `record_success` 使熔断器恢复 closed）；租约是「探针轮完全不上报样本」路径（线程退出、禁录等）的兜底自愈。单独删除任一层都会回归相应缺陷。
+- **加锁对行为的零影响**：锁内快照/写入与锁释放后 `recompute()` 的顺序保证无嵌套持锁（`Lock` 不可重入）；`__init__` 中 `_lock` 先于 `_compute_capacity()` 首次调用创建，初始化顺序安全。既有 16 个调度用例全部通过。
+- **i18n 补全方法论**：以 AST 静态提取（`print()` 全部常量参数 + `logger.debug/info/warning/error/...` 首参常量与 f-string 模板还原）为权威基线，排除 5 条无翻译价值项（纯格式模板 `{color}{text}{Color.RESET}`、`{'=' * 60}` 装饰线、`{rec_info}/{filename}` 无自然语言、1 条与既有键仅占位符写法不同的近重复），更新脚本内置「提取键集 ↔ 翻译表键集」双向断言防抄写误差。
+
+**影响范围**：
+
+- 熔断器在高频失败平台（虎牙/斗鱼 CDN 抖动）下的自愈能力显著增强——此前一旦进入 half-open 且探针轮未开播，该平台所有房间永久退避；同 host 多房间场景（B站/抖音批量监控）不再因单房间长录制而饿死其余房间。
+- 损坏的 `zh_TW.yaml` 从「Web 语言切换 500」降级为「该语言目录跳过、回退下一格式」。
+- 运行时并发容量计算逻辑（动态/固定双模式、错误背压）语义零变化——加锁仅消除理论竞态（GIL 下 int/bool 原子，瞬态旧值仅影响单轮容量、5s 后 recompute 纠正）。
+
+**验证**：
+
+- `pytest -q` 全量：**740 passed, 2 skipped**（34.8s，含新增 2 用例）；
+- `black --check .` / `isort --check-only .`：114 files unchanged / 通过；
+- `mypy src/` + `mypy --platform linux src/` + `mypy` 根目录三入口：全部 `Success`；
+- `basedpyright tests/`：0 errors / 0 warnings；
+- `python scripts/compile_po.py --check`：`.mo` 与 `.po` 同步（493 条）；
+- 四语键集断言：`set(en_US) == set(en_GB) == set(zh_TW) == set(.mo 条目)`（492 条）；运行时抽查 `i18n._tr` 四种语言各取新条目均正确译出。
+
+**关联**：
+
+- 与 v4.0.9-dev (2026-08-24)「高并发多平台录制调度与资源管理优化」同源——本次为其 `PlatformBreaker` 补上探针租约自愈、为 `ConcurrencyScheduler` 补上线程安全与解析成功采样；
+- 与 v4.0.9-dev (2026-08-23)「录制结果反馈调度器」同源——解析成功轮采样是该反馈体系的补全（此前仅 ffmpeg 退出码与直下路径上报）；
+- 与 v4.0.9-dev (2026-08-24)「四语本地化目录统一」同源——本次将目录从 288 条扩至 492 条，收录范围从 print 常量串扩展到全仓 logger 模板底稿。
 
 ### v4.0.9-dev (2026-08-24) — 本次改动总览（按模块分类）
 
